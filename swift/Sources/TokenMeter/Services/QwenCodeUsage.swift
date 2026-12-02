@@ -107,7 +107,108 @@ enum QwenCodeUsage {
         let version: Int?
         let sessionId: String?
         let timestamp: Double?
+        let project: String?
+        let runScoped: Bool?
+        let startTime: Double?
+        let transcriptRebuild: Bool?
+        let requestExecutionIds: [String]?
         let models: [String: ModelRecord]
+
+        var key: SessionKey? {
+            guard let id = sessionId?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !id.isEmpty else { return nil }
+            return SessionKey(id: id, project: project ?? "")
+        }
+
+        var window: Range<Double>? {
+            guard let startTime, let timestamp, startTime.isFinite, startTime >= 0,
+                  startTime <= timestamp else { return nil }
+            return startTime..<timestamp
+        }
+
+        var requestIDs: Set<String>? {
+            guard let requestExecutionIds, !requestExecutionIds.isEmpty,
+                  requestExecutionIds.allSatisfy({ !$0.isEmpty }) else { return nil }
+            let unique = Set(requestExecutionIds)
+            let requests = models.values.reduce(0) {
+                qwenSaturatedAdd($0, max($1.requests ?? 0, 0))
+            }
+            return unique.count == requestExecutionIds.count && unique.count == requests ? unique : nil
+        }
+
+        func coversModels(of other: SessionRecord) -> Bool {
+            other.models.allSatisfy { name, rhs in
+                guard let lhs = models[name] else { return false }
+                return max(lhs.requests ?? 0, 0) >= max(rhs.requests ?? 0, 0)
+                    && max(lhs.inputTokens ?? 0, 0) >= max(rhs.inputTokens ?? 0, 0)
+                    && max(lhs.cachedTokens ?? 0, 0) >= max(rhs.cachedTokens ?? 0, 0)
+                    && max(lhs.outputTokens ?? 0, 0) >= max(rhs.outputTokens ?? 0, 0)
+                    && max(lhs.thoughtsTokens ?? 0, 0) >= max(rhs.thoughtsTokens ?? 0, 0)
+            }
+        }
+    }
+
+    private struct SessionKey: Hashable {
+        let id: String
+        let project: String
+    }
+
+    private struct Run {
+        let record: SessionRecord
+        let window: Range<Double>
+        let ids: Set<String>?
+
+        func overlaps(_ other: Run) -> Bool {
+            window == other.window
+                || (window.lowerBound < other.window.upperBound && other.window.lowerBound < window.upperBound)
+        }
+    }
+
+    private struct SessionSummaries {
+        var snapshot: SessionRecord?
+        var runs: [Run] = []
+        private var latestEnd = -Double.infinity
+
+        mutating func append(_ record: SessionRecord) {
+            guard record.runScoped == true, let window = record.window else {
+                snapshot = record
+                return
+            }
+            let run = Run(record: record, window: window, ids: record.requestIDs)
+            if window.lowerBound < latestEnd || (window.isEmpty && window.lowerBound == latestEnd) {
+                var duplicates: [Int] = []
+                for index in runs.indices.reversed() {
+                    let prior = runs[index]
+                    guard prior.overlaps(run) else { continue }
+                    if let oldIDs = prior.ids, let newIDs = run.ids {
+                        if oldIDs.isDisjoint(with: newIDs) { continue }
+                        if oldIDs.isStrictSuperset(of: newIDs), prior.record.coversModels(of: record) {
+                            return
+                        }
+                    }
+                    duplicates.append(index)
+                }
+                for index in duplicates { runs.remove(at: index) }
+            }
+            runs.append(run)
+            latestEnd = max(latestEnd, window.upperBound)
+        }
+
+        var selected: [SessionRecord] {
+            guard !runs.isEmpty else { return snapshot.map { [$0] } ?? [] }
+            var records = runs.map(\.record)
+            // Snapshots can repeat run totals. Add one only when its usage is demonstrably separate.
+            if let snapshot, let window = snapshot.window {
+                let candidate = Run(record: snapshot, window: window, ids: snapshot.requestIDs)
+                if runs.allSatisfy({ run in
+                    if let ids = candidate.ids, let runIDs = run.ids { return ids.isDisjoint(with: runIDs) }
+                    return snapshot.transcriptRebuild == true && !candidate.overlaps(run)
+                }) {
+                    records.append(snapshot)
+                }
+            }
+            return records
+        }
     }
 
     private static let chunkSize = 1 * 1024 * 1024
@@ -145,17 +246,14 @@ enum QwenCodeUsage {
         var days: [String: QwenCodeDayUsage] = [:]
         var models: [String: QwenCodeModelUsage] = [:]
         var dayModels: [String: [String: ModelTokenTally]] = [:]
-        var sessionsByDay: [String: Set<String>] = [:]
+        var sessionsByDay: [String: Set<SessionKey>] = [:]
         var todayHours: [Int: Int] = [:]
 
-        for record in records.values {
-            guard record.version == 1,
-                  let sessionID = record.sessionId?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  !sessionID.isEmpty,
-                  let milliseconds = record.timestamp,
-                  milliseconds.isFinite,
-                  milliseconds > 0
-            else { continue }
+        let selected = records.lazy.flatMap { key, summaries in
+            summaries.selected.map { (key, $0) }
+        }
+        for (key, record) in selected {
+            guard let milliseconds = record.timestamp else { continue }
 
             let date = Date(timeIntervalSince1970: milliseconds / 1_000)
             guard date >= oldestDay, date <= now else { continue }
@@ -195,7 +293,7 @@ enum QwenCodeUsage {
             }
 
             days[dayKey] = day
-            sessionsByDay[dayKey, default: []].insert(sessionID)
+            sessionsByDay[dayKey, default: []].insert(key)
         }
 
         let dayRows = (0..<span).map { index -> QwenCodeDayUsage in
@@ -216,11 +314,7 @@ enum QwenCodeUsage {
                                    dayModels: dayModels.compactMapValues(ModelTokenTally.nonEmpty))
     }
 
-    // 官方 loadUsageHistory 用 sessionId -> record 的 Map 去重，后出现的完整记录覆盖
-    // 旧记录。只有支持的版本、非空会话 ID、有效时间戳与完整 models 字典才能覆盖旧值；
-    // models 缺失或 null 是损坏记录，显式空字典仍是合法的零用量。
-    // 时间窗口仍在去重后筛选，避免复活同会话较早的记录。支持非换行 EOF 尾行。
-    private static func scan(_ file: URL) throws -> [String: SessionRecord] {
+    private static func scan(_ file: URL) throws -> [SessionKey: SessionSummaries] {
         let resolvedFile = file.resolvingSymlinksInPath()
         let values = try resolvedFile.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
         guard values.isRegularFile == true else {
@@ -236,7 +330,7 @@ enum QwenCodeUsage {
         let decoder = JSONDecoder()
         let newline = UInt8(ascii: "\n")
         var carry = Data()
-        var records: [String: SessionRecord] = [:]
+        var records: [SessionKey: SessionSummaries] = [:]
         var droppingFirstPartialLine = startOffset > 0
         var droppingOversizedLine = false
         var hasUnusableRecord = startOffset > 0
@@ -250,13 +344,13 @@ enum QwenCodeUsage {
                   let milliseconds = record.timestamp,
                   milliseconds.isFinite,
                   milliseconds > 0,
-                  let sessionID = record.sessionId?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  !sessionID.isEmpty
+                  let key = record.key,
+                  record.runScoped != true || record.window != nil
             else {
                 hasUnusableRecord = true
                 return
             }
-            records[sessionID] = record
+            records[key, default: SessionSummaries()].append(record)
         }
 
         while !reachedEnd {

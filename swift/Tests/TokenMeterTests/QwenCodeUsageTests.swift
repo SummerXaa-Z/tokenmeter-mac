@@ -386,7 +386,6 @@ final class QwenCodeUsageTests: XCTestCase {
         XCTAssertEqual(backfill.days.count, 15)
     }
 
-
     func testResumedRunsKeepUsageAcrossShanghaiMidnight() throws {
         let fixture = try makeFixture(lines: [
             run(from: "2026-11-30T15:55:00Z", to: "2026-11-30T15:59:00Z", tokens: 1_000),
@@ -406,6 +405,79 @@ final class QwenCodeUsageTests: XCTestCase {
         XCTAssertEqual(result.dayModels["2026-11-30"]?["qwen-max"]?.total, 1_000)
         XCTAssertEqual(result.dayModels["2026-12-01"]?["qwen-max"]?.total, 2_000)
         XCTAssertEqual(result.todayHours[0].totalTokens, 2_000)
+    }
+
+
+    func testTouchingRunsAndDuplicatePersistCountOneSessionPerDay() throws {
+        let fixture = try makeFixture(lines: [
+            run(from: "2026-11-30T15:00:00Z", to: "2026-11-30T15:20:00Z", tokens: 1_000),
+            run(from: "2026-11-30T15:20:00Z", to: "2026-11-30T15:30:00Z", tokens: 2_000),
+            run(from: "2026-11-30T15:20:00Z", to: "2026-11-30T15:30:00Z", tokens: 2_000),
+            run(from: "2026-11-30T15:21:00Z", to: "2026-11-30T15:35:00Z", tokens: 2_100),
+            run(from: "2026-11-30T15:21:00Z", to: "2026-11-30T15:35:00Z", tokens: 500,
+                project: "/fixture/b"),
+        ])
+        defer { try? FileManager.default.removeItem(at: fixture.deletingLastPathComponent()) }
+
+        let result = try QwenCodeUsage.load(
+            usageRecordURL: fixture, now: date("2026-11-30T17:00:00Z"), calendar: utcCalendar())
+
+        XCTAssertEqual(result.weekTotal, 3_600)
+        XCTAssertEqual(result.weekMessages, 3)
+        XCTAssertEqual(result.daySessions, ["2026-11-30": 2])
+        XCTAssertEqual(result.todayHours[15].totalTokens, 3_600)
+    }
+
+    func testOverlapWithDistinctExecutionIDsStillCountsBothRuns() throws {
+        let fixture = try makeFixture(lines: [
+            run(from: "2026-11-30T15:00:00Z", to: "2026-11-30T15:30:00Z", tokens: 1_000,
+                requestIDs: ["a"]),
+            run(from: "2026-11-30T15:15:00Z", to: "2026-11-30T15:40:00Z", tokens: 2_000,
+                requestIDs: ["b", "c"]),
+            run(from: "2026-11-30T15:20:00Z", to: "2026-11-30T15:41:00Z", tokens: 900,
+                requestIDs: ["c"]),
+        ])
+        defer { try? FileManager.default.removeItem(at: fixture.deletingLastPathComponent()) }
+
+        let result = try QwenCodeUsage.load(
+            usageRecordURL: fixture, now: date("2026-11-30T17:00:00Z"), calendar: utcCalendar())
+
+        XCTAssertEqual(result.weekTotal, 3_000)
+        XCTAssertEqual(result.weekMessages, 3)
+        XCTAssertEqual(result.weekSessions, 1)
+    }
+
+    func testMixedCumulativeSnapshotsDoNotRepeatRunTotals() throws {
+        let start = "2026-11-30T14:00:00Z"
+        let end = "2026-11-30T15:30:00Z"
+        let runs = [
+            run(from: start, to: end, tokens: 2_000, requestIDs: ["run"]),
+            run(from: "2026-11-30T15:35:00Z", to: "2026-11-30T15:45:00Z", tokens: 200,
+                requestIDs: ["later"]),
+        ]
+        let cases: [([String: Any], Int, Int)] = [
+            ([:], 2_200, 2),
+            (["requestExecutionIds": ["run"]], 2_200, 2),
+            (["requestExecutionIds": ["older"]], 3_200, 3),
+            (["transcriptRebuild": true, "startTime": milliseconds("2026-11-30T13:00:00Z"),
+              "timestamp": milliseconds(start)], 3_200, 3),
+        ]
+        for (extra, expectedTokens, expectedRequests) in cases {
+            let fields: [String: Any] = ["project": "/fixture/a", "startTime": milliseconds(start)]
+            let snapshot = record(
+                sessionID: "resumed", timestamp: milliseconds(end),
+                models: ["qwen-max": model(requests: 1, input: 1_000, output: 0)],
+                extra: fields.merging(extra) { _, new in new })
+            for lines in [runs + [snapshot], [snapshot] + runs] {
+                let fixture = try makeFixture(lines: lines)
+                defer { try? FileManager.default.removeItem(at: fixture.deletingLastPathComponent()) }
+                let result = try QwenCodeUsage.load(
+                    usageRecordURL: fixture, now: date("2026-11-30T17:00:00Z"), calendar: utcCalendar())
+                XCTAssertEqual(result.weekTotal, expectedTokens, "\(extra)")
+                XCTAssertEqual(result.weekMessages, expectedRequests, "\(extra)")
+                XCTAssertEqual(result.weekSessions, 1)
+            }
+        }
     }
 
     private func run(
