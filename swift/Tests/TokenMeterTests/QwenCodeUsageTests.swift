@@ -311,12 +311,14 @@ final class QwenCodeUsageTests: XCTestCase {
 
         await state.refreshQwen(force: true, load: load)
         XCTAssertEqual(state.qwen.result, lastGood)
-        XCTAssertNotNil(state.qwen.error)
+        XCTAssertEqual(state.qwen.error, QwenCodeUsageError.summaryTooLarge.errorDescription)
         XCTAssertEqual(HistoryStore.all(), history)
         XCTAssertEqual(ModelUsageHistoryStore.shared.all(), modelHistory)
         XCTAssertEqual(state.historyRevision, revision)
         XCTAssertThrowsError(try QwenCodeUsage.load(
-            usageRecordURL: fixture, now: now, windowDays: 90, calendar: calendar))
+            usageRecordURL: fixture, now: now, windowDays: 90, calendar: calendar)) { error in
+            XCTAssertEqual(error as? QwenCodeUsageError, .summaryTooLarge)
+        }
     }
 
     func testLastValidEmptyRecordStillReplacesEarlierUsage() throws {

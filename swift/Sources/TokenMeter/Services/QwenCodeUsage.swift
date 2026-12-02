@@ -70,6 +70,7 @@ enum QwenCodeUsageError: LocalizedError, Equatable {
     case dataUnavailable
     case scanFailed
     case invalidSummary
+    case summaryTooLarge
 
     static let missingSummaryHint = "若使用 Qwen Code 0.x，请结束终端会话后刷新。"
 
@@ -81,6 +82,8 @@ enum QwenCodeUsageError: LocalizedError, Equatable {
             return "Qwen Code 本地用量读取失败"
         case .invalidSummary:
             return "Qwen Code 找不到可识别的用量摘要记录"
+        case .summaryTooLarge:
+            return "Qwen Code 用量摘要超过 64 MiB，无法完整读取"
         }
     }
 }
@@ -320,21 +323,21 @@ enum QwenCodeUsage {
         guard values.isRegularFile == true else {
             throw QwenCodeUsageError.scanFailed
         }
+        // An incomplete scan cannot authorize a replacement of saved history.
+        guard UInt64(max(values.fileSize ?? 0, 0)) <= maximumScanBytes else {
+            throw QwenCodeUsageError.summaryTooLarge
+        }
         let handle = try FileHandle(forReadingFrom: resolvedFile)
         defer { try? handle.close() }
-
-        let size = UInt64(max(values.fileSize ?? 0, 0))
-        let startOffset = size > maximumScanBytes ? size - maximumScanBytes : 0
-        if startOffset > 0 { try handle.seek(toOffset: startOffset) }
 
         let decoder = JSONDecoder()
         let newline = UInt8(ascii: "\n")
         var carry = Data()
         var records: [SessionKey: SessionSummaries] = [:]
-        var droppingFirstPartialLine = startOffset > 0
         var droppingOversizedLine = false
-        var hasUnusableRecord = startOffset > 0
+        var hasUnusableRecord = false
         var reachedEnd = false
+        var bytesRemaining = maximumScanBytes
 
         func consume(_ data: Data) {
             guard data.contains(where: { $0 != 0x20 && $0 != 0x09 && $0 != 0x0D }) else { return }
@@ -354,7 +357,9 @@ enum QwenCodeUsage {
         }
 
         while !reachedEnd {
-            let chunk = try handle.read(upToCount: chunkSize) ?? Data()
+            let chunk = try handle.read(upToCount: min(chunkSize, Int(bytesRemaining) + 1)) ?? Data()
+            guard UInt64(chunk.count) <= bytesRemaining else { throw QwenCodeUsageError.summaryTooLarge }
+            bytesRemaining -= UInt64(chunk.count)
             var data: Data
             if chunk.isEmpty {
                 guard !carry.isEmpty else { break }
@@ -373,7 +378,7 @@ enum QwenCodeUsage {
             while lineStart < data.endIndex {
                 guard let end = data[lineStart...].firstIndex(of: newline) else {
                     let remainder = data[lineStart...]
-                    if droppingFirstPartialLine || droppingOversizedLine || remainder.count > maximumLineBytes {
+                    if droppingOversizedLine || remainder.count > maximumLineBytes {
                         droppingOversizedLine = droppingOversizedLine || remainder.count > maximumLineBytes
                         if droppingOversizedLine { hasUnusableRecord = true }
                         carry.removeAll(keepingCapacity: false)
@@ -383,9 +388,7 @@ enum QwenCodeUsage {
                     break
                 }
 
-                if droppingFirstPartialLine {
-                    droppingFirstPartialLine = false
-                } else if droppingOversizedLine {
+                if droppingOversizedLine {
                     droppingOversizedLine = false
                 } else {
                     consume(Data(data[lineStart..<end]))

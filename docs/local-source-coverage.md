@@ -16,7 +16,7 @@
 
 注册入口是 [`LocalUsageCollectorRegistry.swift`](../swift/Sources/TokenMeter/Services/LocalUsageCollectorRegistry.swift)，具体解析器位于同级 `Services/`。本地记录只用于聚合统计；用户可按来源控制监控。
 
-Qwen Code 0.x 缺少摘要时，可结束终端会话后刷新；读取的是持久化摘要，不包含尚未写入的 Web Shell 活动，也不读取官方用量账本。1.0 预览版是否生成可读摘要尚未验证。
+Qwen Code 0.x 缺少摘要时，可结束终端会话后刷新；读取的是持久化摘要，不包含尚未写入的 Web Shell 活动，也不读取官方用量账本。摘要超过 64 MiB 时，不用不完整的结果覆盖已保存的历史；实时用量保留上次成功结果。1.0 预览版是否生成可读摘要尚未验证。
 
 ## 账户与额度查询
 
