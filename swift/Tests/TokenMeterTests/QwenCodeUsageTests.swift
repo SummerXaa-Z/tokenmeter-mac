@@ -268,6 +268,59 @@ final class QwenCodeUsageTests: XCTestCase {
         XCTAssertNil(state.qwen.error)
     }
 
+    @MainActor
+    func testCappedSummaryKeepsConfirmedDailyAndModelHistory() async throws {
+        guard RuntimeEnvironment.isIsolated else { throw XCTSkip("Requires isolated test host") }
+        let now = Date()
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: now)
+        let yesterday = try XCTUnwrap(calendar.date(byAdding: .day, value: -1, to: today))
+        let yesterdayRecord = record(sessionID: "before-cap-yesterday",
+                                     timestamp: Int64(yesterday.timeIntervalSince1970 * 1_000),
+                                     models: ["qwen": model(requests: 1, input: 1_000, output: 0)])
+        let todayTime = Int64(today.timeIntervalSince1970 * 1_000)
+        let todayRecord = record(sessionID: "before-cap-today", timestamp: todayTime,
+                                 models: ["qwen": model(requests: 1, input: 3_000, output: 0)])
+        let fixture = try makeFixture(lines: [yesterdayRecord, todayRecord])
+        defer { try? FileManager.default.removeItem(at: fixture.deletingLastPathComponent()) }
+        let state = AppState()
+        state.setQwenEnabled(true)
+        let load: @Sendable () throws -> QwenCodeUsageResult = {
+            try QwenCodeUsage.load(usageRecordURL: fixture, now: now, windowDays: 2, calendar: calendar)
+        }
+        await state.refreshQwen(force: true, load: load)
+        let lastGood = try XCTUnwrap(state.qwen.result)
+        XCTAssertEqual(lastGood.days.map(\.totalTokens), [1_000, 3_000])
+        let history = HistoryStore.all()
+        let modelHistory = ModelUsageHistoryStore.shared.all()
+        for day in lastGood.days {
+            XCTAssertEqual(history.first { $0.date == day.date }?.bySource[.qwen], day.totalTokens)
+            XCTAssertEqual(modelHistory.first { $0.date == day.date }?.bySource[.qwen]?.models["qwen"]?.total,
+                           day.totalTokens)
+        }
+        let revision = state.historyRevision
+
+        let tail = record(sessionID: "after-cap-today", timestamp: todayTime,
+                          models: ["qwen": model(requests: 1, input: 2_000, output: 0)])
+        let handle = try FileHandle(forWritingTo: fixture)
+        do {
+            defer { try? handle.close() }
+            try handle.seek(toOffset: 64 * 1_024 * 1_024 + 4_096)
+            try handle.write(contentsOf: Data("\n\(tail)\n".utf8))
+        }
+
+        await state.refreshQwen(force: true, load: load)
+        XCTAssertEqual(state.qwen.result, lastGood)
+        XCTAssertEqual(state.qwen.error, QwenCodeUsageError.summaryTooLarge.errorDescription)
+        XCTAssertEqual(HistoryStore.all(), history)
+        XCTAssertEqual(ModelUsageHistoryStore.shared.all(), modelHistory)
+        XCTAssertEqual(state.historyRevision, revision)
+        XCTAssertThrowsError(try QwenCodeUsage.load(
+            usageRecordURL: fixture, now: now, windowDays: 90, calendar: calendar)) { error in
+            XCTAssertEqual(error as? QwenCodeUsageError, .summaryTooLarge)
+        }
+    }
+
     func testLastValidEmptyRecordStillReplacesEarlierUsage() throws {
         let fixture = try makeFixture(lines: [
             record(sessionID: "same-session", timestamp: milliseconds("2026-08-12T09:00:00Z"),
