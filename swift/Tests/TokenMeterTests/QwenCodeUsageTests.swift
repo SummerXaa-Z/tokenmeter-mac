@@ -386,6 +386,41 @@ final class QwenCodeUsageTests: XCTestCase {
         XCTAssertEqual(backfill.days.count, 15)
     }
 
+
+    func testResumedRunsKeepUsageAcrossShanghaiMidnight() throws {
+        let fixture = try makeFixture(lines: [
+            run(from: "2026-11-30T15:55:00Z", to: "2026-11-30T15:59:00Z", tokens: 1_000),
+            run(from: "2026-11-30T16:01:00Z", to: "2026-11-30T16:02:00Z", tokens: 2_000),
+        ], finalNewline: false)
+        defer { try? FileManager.default.removeItem(at: fixture.deletingLastPathComponent()) }
+        var calendar = utcCalendar()
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Shanghai"))
+
+        let result = try QwenCodeUsage.load(
+            usageRecordURL: fixture, now: date("2026-11-30T17:00:00Z"),
+            windowDays: 2, calendar: calendar)
+
+        XCTAssertEqual(result.weekTotal, 3_000)
+        XCTAssertEqual(result.days.map(\.totalTokens), [1_000, 2_000])
+        XCTAssertEqual(result.daySessions, ["2026-11-30": 1, "2026-12-01": 1])
+        XCTAssertEqual(result.dayModels["2026-11-30"]?["qwen-max"]?.total, 1_000)
+        XCTAssertEqual(result.dayModels["2026-12-01"]?["qwen-max"]?.total, 2_000)
+        XCTAssertEqual(result.todayHours[0].totalTokens, 2_000)
+    }
+
+    private func run(
+        from start: String, to end: String, tokens: Int,
+        project: String = "/fixture/a", requestIDs: [String]? = nil
+    ) -> String {
+        var extra: [String: Any] = [
+            "runScoped": true, "startTime": milliseconds(start), "project": project,
+        ]
+        if let requestIDs { extra["requestExecutionIds"] = requestIDs }
+        return record(sessionID: "resumed", timestamp: milliseconds(end),
+                      models: ["qwen-max": model(requests: requestIDs?.count ?? 1,
+                                                input: tokens, output: 0)], extra: extra)
+    }
+
     private func makeFixture(lines: [String], finalNewline: Bool = true) throws -> URL {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("TokenMeter-QwenTests-\(UUID().uuidString)", isDirectory: true)
