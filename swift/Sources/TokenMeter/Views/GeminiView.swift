@@ -15,8 +15,10 @@ struct GeminiView: View {
                 ScopedSourceUsageCard(source: .gemini)
                 SourceCollectionContent(cache: state.gemini, emptyMessage: "未找到 Gemini CLI 本地数据") { result in
                     if usageRange == nil { todayCard(result) }
+                    if usageRange != .day { hoursCard(result) }
                     weekChartCard(result)
                     if usageRange == nil { modelsCard(result) }
+                    SourceRecentActivityCard(source: .gemini, gemini: result, range: usageRange ?? .week)
                     privacyCard
                 }
                 SourceAPICostCard(source: .gemini, liveDayModels: state.gemini.result?.dayModels)
@@ -62,6 +64,15 @@ struct GeminiView: View {
                     .font(.system(size: 11)).foregroundStyle(.secondary)
             }
         }
+    }
+
+    private func hoursCard(_ result: GeminiUsageResult) -> some View {
+        SourceHourCard(
+            source: .gemini,
+            bars: (result.hourlyTokens(on: DateUtil.key(now)) ?? [:]).sorted { $0.key < $1.key }.map { .init(hour: $0.key, tokens: $0.value) },
+            observedDate: result.days.last?.date,
+            color: Theme.gemini
+        )
     }
 
     private func weekChartCard(_ result: GeminiUsageResult) -> some View {

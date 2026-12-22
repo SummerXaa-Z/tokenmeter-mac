@@ -104,6 +104,10 @@ struct ClaudeUsageResult: Equatable {
     var daySkills: [String: [String: Int]] = [:]
     // 有读取失败时聚合可能不完整，不得据此覆盖已保存的完整历史。
     var readError: String? = nil
+    // 窗口内最近有界逐请求明细（纯内存，不含路径、会话正文与凭据）
+    var recentEvents: [LocalUsageActivityItem] = []
+    // 截断前的窗口内非零记录总条数（用于判断是否触发 200 条上限）
+    var recentEventsTotalCount: Int = 0
     var isAuthoritative: Bool { readError == nil }
     var today: ClaudeDayUsage? { days.last }
     var weekTotal: Int { days.reduce(0) { $0 + $1.totalTokens } }
@@ -313,6 +317,7 @@ enum ClaudeUsage {
             }
         }
         var daySessions: [String: Set<String>] = [:]
+        var rawEvents: [LocalUsageActivityItem] = []
         for request in requests.values {
             let date = DateUtil.key(request.timestamp)
             let t = request.tally
@@ -341,8 +346,15 @@ enum ClaudeUsage {
             m.outputTokens += t.output
             m.messageCount += t.messages
             modelMap[request.model] = m
-            dayModels[date, default: [:]][request.model, default: .init()] += ModelTokenTally(
+            let tally = ModelTokenTally(
                 input: t.input, cached: t.cacheRead, cacheWrite: t.cacheCreate, output: t.output)
+            dayModels[date, default: [:]][request.model, default: .init()] += tally
+            if !tally.isEmpty {
+                rawEvents.append(LocalUsageActivityItem(
+                    id: "", source: .claude, granularity: .request,
+                    timestamp: request.timestamp, usageDate: date, model: request.model,
+                    upstreamProvider: nil, tally: tally, nativeEstimatedCostUSD: nil))
+            }
             var p = projectMap[request.project] ?? ClaudeProjectUsage(project: request.project)
             p.totalTokens += total
             p.messageCount += t.messages
@@ -391,10 +403,13 @@ enum ClaudeUsage {
                 }
                 return $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
             }
+        let activity = LocalUsageActivity.boundedBatch(rawEvents)
         return ClaudeUsageResult(days: days, models: models, projects: projects,
                                  todayHours: todayHours, weekCompare: compare, skills: skills,
                                  dayModels: dayModels.compactMapValues(ModelTokenTally.nonEmpty),
-                                 daySkills: daySkills, readError: readError)
+                                 daySkills: daySkills, readError: readError,
+                                 recentEvents: activity.items,
+                                 recentEventsTotalCount: activity.totalCount)
     }
 
     // MARK: - 单文件流式扫描（带缓存）

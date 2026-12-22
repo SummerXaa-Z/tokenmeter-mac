@@ -82,6 +82,10 @@ struct CodexUsageResult: Equatable {
     var daySkills: [String: [String: Int]] = [:]
     // 有读取失败时聚合可能不完整，不得据此覆盖已保存的完整历史。
     var readError: String? = nil
+    // 窗口内最近有界 token_count 增量事件（纯内存，非 1:1 HTTP 请求日志）
+    var recentEvents: [LocalUsageActivityItem] = []
+    // 截断前的窗口内非零增量事件总条数
+    var recentEventsTotalCount: Int = 0
     var isAuthoritative: Bool { readError == nil }
     var today: CodexDayUsage? { days.last }
     var weekTotal: Int { days.reduce(0) { $0 + $1.totalTokens } }
@@ -426,6 +430,7 @@ enum CodexUsage {
         var seenFamilyEvents: [String: Set<TokenEventKey>] = [:]
         var seenFamilySkills: [String: Set<String>] = [:]
         var daySessions: [String: Set<String>] = [:]
+        var rawEvents: [LocalUsageActivityItem] = []
         // 先接受父会话，再去掉 fork 中拷贝的前缀；每个分支先独立差分，
         // 不能把不同分支的累计值串成一条序列，否则会吞掉真正的分支增量。
         let orderedIDs = sessions.keys.sorted {
@@ -488,9 +493,16 @@ enum CodexUsage {
                 m.outputTokens += tokens.output
                 m.reasoningTokens += tokens.reasoning
                 modelMap[model] = m
-                dayModels[date, default: [:]][model, default: .init()] += ModelTokenTally(
+                let tally = ModelTokenTally(
                     input: max(tokens.input - tokens.cached, 0), cached: tokens.cached,
                     output: max(tokens.output - tokens.reasoning, 0), reasoning: tokens.reasoning)
+                dayModels[date, default: [:]][model, default: .init()] += tally
+                if !tally.isEmpty {
+                    rawEvents.append(LocalUsageActivityItem(
+                        id: "", source: .codex, granularity: .eventDelta,
+                        timestamp: event.key.timestamp, usageDate: date, model: model,
+                        upstreamProvider: nil, tally: tally, nativeEstimatedCostUSD: nil))
+                }
                 if date == todayKey {
                     let hour = calendar.component(.hour, from: event.key.timestamp)
                     hourMap[hour, default: 0] += tokens.total
@@ -529,11 +541,14 @@ enum CodexUsage {
             if $0.isMain != $1.isMain { return $0.isMain }
             return $0.asOf > $1.asOf
         }
+        let activity = LocalUsageActivity.boundedBatch(rawEvents)
         return CodexUsageResult(rateLimits: channels.first, allRateLimits: channels, days: days,
                                 models: models, projects: projects, todayHours: todayHours,
                                 skills: skills,
                                 dayModels: dayModels.compactMapValues(ModelTokenTally.nonEmpty),
-                                daySkills: daySkills, readError: readError)
+                                daySkills: daySkills, readError: readError,
+                                recentEvents: activity.items,
+                                recentEventsTotalCount: activity.totalCount)
     }
 
     // MARK: - 单文件流式扫描（带缓存）

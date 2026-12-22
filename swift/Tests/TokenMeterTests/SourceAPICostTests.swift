@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import XCTest
 @testable import TokenMeter
 
@@ -331,5 +332,91 @@ final class SourceAPICostTests: XCTestCase {
             UnpricedModelsNote.copyText(["a", "b", "c", "d"]),
             "a\nb\nc\nd"
         )
+    }
+
+    @MainActor
+    func testSourcePeriodPickersHideClippedLabelAndStayInside420pt() async throws {
+        let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-10-03T12:00:00Z"))
+        let todayKey = "2026-10-03"
+        let state = AppState()
+        let history = HistorySnapshotReader.Snapshot(
+            daily: [.init(date: todayKey, bySource: [.opencode: 500_000], cost: 0)],
+            models: [ModelUsageDay(date: todayKey, bySource: [
+                .opencode: .init(models: ["openai/gpt-5": .init(input: 400_000, output: 100_000)], sessions: 1),
+            ])]
+        )
+        let reader = HistorySnapshotReader(initial: history, read: { history })
+        let view = ScrollView {
+            VStack(spacing: 10) {
+                SourceAPICostCard(source: .opencode, liveDayModels: nil, subscriptionPlans: [], roiCurve: [])
+                SourceWeekCompareCard(source: .opencode)
+            }
+            .padding(14)
+        }
+        .frame(width: Theme.panelWidth, height: Theme.panelHeight, alignment: .top)
+        .environment(\.usageNow, now)
+        .environmentObject(state)
+        .environmentObject(reader)
+
+        let host = NSHostingController(rootView: view)
+        let panel = NSRect(x: 0, y: 0, width: Theme.panelWidth, height: Theme.panelHeight)
+        let window = NSWindow(contentRect: panel, styleMask: .borderless, backing: .buffered, defer: false)
+        window.contentViewController = host
+        window.setFrame(panel, display: true)
+        window.alphaValue = 0
+        window.ignoresMouseEvents = true
+        window.orderBack(nil)
+        defer { window.orderOut(nil) }
+
+        func collectAllAX(_ node: AnyObject) -> [AnyObject] {
+            let children = node.accessibilityChildren?() ?? []
+            return [node] + children.flatMap { collectAllAX($0 as AnyObject) }
+        }
+
+        let expectedIDs = [
+            "TokenMeter.Source.APICost.Period",
+            "TokenMeter.Source.Compare.Period",
+        ]
+        func find(_ id: String, in node: AnyObject) -> AnyObject? {
+            if node.accessibilityIdentifier?() == id { return node }
+            for child in node.accessibilityChildren?() ?? [] {
+                if let match = find(id, in: child as AnyObject) { return match }
+            }
+            return nil
+        }
+
+        let deadline = ContinuousClock.now + .seconds(3)
+        while (host.view.bounds.width < Theme.panelWidth - 1
+               || expectedIDs.contains { find($0, in: host.view) == nil })
+              && ContinuousClock.now < deadline {
+            if window.frame.size != panel.size { window.setFrame(panel, display: true) }
+            host.view.layoutSubtreeIfNeeded()
+            window.displayIfNeeded()
+            try await Task.sleep(for: .milliseconds(25))
+        }
+
+        XCTAssertEqual(host.view.bounds.width, Theme.panelWidth, accuracy: 1)
+        let allAX = collectAllAX(host.view)
+
+        // .labelsHidden() 生效：不应再出现被挤成竖条裁切的「周期」静态文本标签
+        let strayPeriodLabels = allAX.filter { node in
+            guard node.accessibilityRole?() == .staticText else { return false }
+            let value = (node as? NSAccessibilityProtocol)?.accessibilityValue() as? String
+            return value == "周期" || node.accessibilityTitle?() == "周期"
+        }
+        XCTAssertTrue(strayPeriodLabels.isEmpty, "不应渲染外置「周期」静态标签导致窄列裁切")
+
+        let contentBounds = panel.insetBy(dx: 14 - 1, dy: 0)
+        for id in expectedIDs {
+            let picker = try XCTUnwrap(find(id, in: host.view), id)
+            let screenFrame = try XCTUnwrap(picker.accessibilityFrame?(), id)
+            let local = host.view.convert(window.convertFromScreen(screenFrame), from: nil)
+            XCTAssertFalse(local.isEmpty, id)
+            XCTAssertLessThanOrEqual(local.width, 114, "\(id) \(local)")
+            XCTAssertTrue(
+                local.minX >= contentBounds.minX && local.maxX <= contentBounds.maxX,
+                "周期分段器越出 420pt 边距: \(id) \(local)"
+            )
+        }
     }
 }

@@ -55,19 +55,22 @@ struct SourceAPICostCard: View {
                         Text("近7天").tag(PeriodCompare.Period.rolling7)
                         Text("月").tag(PeriodCompare.Period.month)
                     }
+                    .labelsHidden()
+                    .accessibilityLabel("统计周期")
+                    .accessibilityIdentifier("TokenMeter.Source.APICost.Period")
                     .pickerStyle(.segmented)
                     .controlSize(.mini)
-                    .frame(width: 104)
+                    .frame(width: 112)
                 }
                 Text("补充周期参考；此卡按自然周、近7天或自然月计算，不替代上方所选范围。")
                     .font(Theme.footnoteFont).foregroundStyle(.secondary)
                 if let summary {
                     detail(summary, prior: prior, subscription: subscription,
                            roiCurve: curve)
-                } else if let prior, prior.total > 0 {
+                } else if let prior, prior.pricedTotal != nil {
                     // 有历史但所选周期暂无明细（如本周还没用过）：带上期金额
-                    // 做参照，切档后数字自然回来（与环比卡同语义）
-                    Text("本周期暂无该来源用量明细；上期 \(Fmt.usd(prior.total))")
+                    // 做参照，切档后数字自然回来（与环比卡同语义，保留部分覆盖下限语义）
+                    Text("本周期暂无该来源用量明细；上期 \(prior.formattedPricedTotal(unpriced: "—"))")
                         .font(.system(size: 11)).foregroundStyle(.secondary)
                 } else {
                     Text("本周期暂无该来源用量明细")
@@ -99,13 +102,10 @@ struct SourceAPICostCard: View {
         roiCurve: [SubscriptionROICurve.WeekPoint]
     ) -> some View {
         let coverage = summary.coverage ?? 0
-        let priorText: String = {
-            if let amount = prior?.pricedTotal { return "上期 \(Fmt.usd(amount))" }
-            return "上期 —"
-        }()
+        let priorText = "上期 \(prior?.formattedPricedTotal(unpriced: "—") ?? "—")"
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                Text(summary.pricedTotal.map { Fmt.usd($0) } ?? "暂无参考价")
+                Text(summary.formattedPricedTotal(unpriced: "暂无参考价"))
                     .font(.system(size: 16, weight: .bold, design: .rounded))
                     .foregroundStyle(Theme.brand)
                 Text(priorText)
@@ -208,7 +208,7 @@ enum SourceHoverAmount {
             source: source, liveDayModels: liveDayModels, persisted: persisted, windowDays: windowDays)
         let labels = Dictionary(uniqueKeysWithValues: days.map { (Fmt.mmdd($0), $0) })
         return { label in
-            guard let key = labels[label], let value = values[key], value > 0 else { return nil }
+            guard let key = labels[label], let value = values[key] else { return nil }
             return Fmt.usd(value)
         }
     }

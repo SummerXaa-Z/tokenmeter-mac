@@ -56,12 +56,23 @@ struct OpenCodeUsageResult: Equatable {
     let todayHours: [OpenCodeHourUsage]
     // 日期 → 模型 → 互斥五类 Token，落盘为按天模型明细
     var dayModels: [String: [String: ModelTokenTally]] = [:]
+    // 带有显式非空原生 cost 字段的消息数（区分「缺字段」与「已知 0 元」）
+    var nativeCostMessageCount: Int = 0
+    // 窗口内最近有界逐消息明细（纯内存，含显式 providerID）
+    var recentEvents: [LocalUsageActivityItem] = []
+    // 截断前的窗口内非零消息总条数
+    var recentEventsTotalCount: Int = 0
 
     var today: OpenCodeDayUsage? { days.last }
     var weekTotal: Int { days.reduce(0) { $0 + $1.totalTokens } }
     var weekMessages: Int { days.reduce(0) { $0 + $1.messageCount } }
     var weekSessions: Int { days.reduce(0) { $0 + $1.sessionCount } }
     var weekCost: Double { models.reduce(0) { $0 + $1.cost } }
+    // 仅当至少一条消息显式带有原生 cost 数值时返回金额；全部缺失为 nil，不冒充 $0.00。
+    var pricedWeekNativeCost: Double? { nativeCostMessageCount > 0 ? weekCost : nil }
+    var isNativeCostPartial: Bool {
+        nativeCostMessageCount > 0 && nativeCostMessageCount < weekMessages
+    }
     // 日期 → 会话数，供按天落盘
     var daySessions: [String: Int] {
         days.reduce(into: [:]) { result, day in
@@ -139,11 +150,10 @@ enum OpenCodeUsage {
                 json_extract(message.data, '$.metadata.assistant.tokens.reasoning'),
                 0
             ) AS INTEGER) AS reasoning_tokens,
-            CAST(COALESCE(
+            COALESCE(
                 json_extract(message.data, '$.cost'),
-                json_extract(message.data, '$.metadata.assistant.cost'),
-                0
-            ) AS REAL) AS cost
+                json_extract(message.data, '$.metadata.assistant.cost')
+            ) AS cost
         FROM message
         WHERE COALESCE(
                 json_extract(message.data, '$.role'),
@@ -193,6 +203,8 @@ enum OpenCodeUsage {
         var dayModels: [String: [String: ModelTokenTally]] = [:]
         var sessionsByDay: [String: Set<String>] = [:]
         var todayHours: [Int: Int] = [:]
+        var nativeCostMessageCount = 0
+        var rawEvents: [LocalUsageActivityItem] = []
         let todayKey = localDayKey(now, calendar: calendar)
 
         while true {
@@ -217,7 +229,7 @@ enum OpenCodeUsage {
             let cacheWrite = nonNegativeInt(stmt, 6)
             let output = nonNegativeInt(stmt, 7)
             let reasoning = nonNegativeInt(stmt, 8)
-            let cost = max(sqlite3_column_double(stmt, 9), 0)
+            let nativeCost = optionalNonNegativeDouble(stmt, 9)
             let totalTokens = input + cacheRead + cacheWrite + output + reasoning
 
             var day = days[dayKey] ?? OpenCodeDayUsage(date: dayKey)
@@ -241,11 +253,22 @@ enum OpenCodeUsage {
             model.outputTokens += output
             model.reasoningTokens += reasoning
             model.messageCount += 1
-            model.cost += cost
+            if let nativeCost {
+                model.cost += nativeCost
+                nativeCostMessageCount += 1
+            }
             models[modelName] = model
-            dayModels[dayKey, default: [:]][modelName, default: .init()] += ModelTokenTally(
+            let tally = ModelTokenTally(
                 input: input, cached: cacheRead, cacheWrite: cacheWrite,
                 output: output, reasoning: reasoning)
+            dayModels[dayKey, default: [:]][modelName, default: .init()] += tally
+            if !tally.isEmpty {
+                rawEvents.append(LocalUsageActivityItem(
+                    id: "", source: .opencode, granularity: .request,
+                    timestamp: date, usageDate: dayKey, model: modelName,
+                    upstreamProvider: provider.isEmpty ? nil : provider,
+                    tally: tally, nativeEstimatedCostUSD: nativeCost))
+            }
         }
 
         let dayRows = (0..<span).map { index -> OpenCodeDayUsage in
@@ -262,8 +285,12 @@ enum OpenCodeUsage {
         let hourRows = (0..<24).map {
             OpenCodeHourUsage(hour: $0, totalTokens: todayHours[$0] ?? 0)
         }
+        let activity = LocalUsageActivity.boundedBatch(rawEvents)
         return OpenCodeUsageResult(days: dayRows, models: modelRows, todayHours: hourRows,
-                                   dayModels: dayModels.compactMapValues(ModelTokenTally.nonEmpty))
+                                   dayModels: dayModels.compactMapValues(ModelTokenTally.nonEmpty),
+                                   nativeCostMessageCount: nativeCostMessageCount,
+                                   recentEvents: activity.items,
+                                   recentEventsTotalCount: activity.totalCount)
     }
 
     private static func text(_ stmt: OpaquePointer, _ column: Int32) -> String? {
@@ -275,6 +302,21 @@ enum OpenCodeUsage {
         let value = sqlite3_column_int64(stmt, column)
         guard value > 0 else { return 0 }
         return value > Int64(Int.max) ? Int.max : Int(value)
+    }
+
+    private static func optionalNonNegativeDouble(_ stmt: OpaquePointer, _ column: Int32) -> Double? {
+        switch sqlite3_column_type(stmt, column) {
+        case SQLITE_INTEGER, SQLITE_FLOAT:
+            let value = sqlite3_column_double(stmt, column)
+            guard value.isFinite else { return nil }
+            return max(value, 0)
+        case SQLITE_TEXT:
+            guard let raw = text(stmt, column)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  let value = Double(raw), value.isFinite else { return nil }
+            return max(value, 0)
+        default:
+            return nil
+        }
     }
 
     private static func localDayKey(_ date: Date, calendar: Calendar) -> String {

@@ -99,9 +99,12 @@ struct SourceWeekCompareCard: View {
                         Text("近7天").tag(PeriodCompare.Period.rolling7)
                         Text("月").tag(PeriodCompare.Period.month)
                     }
+                    .labelsHidden()
+                    .accessibilityLabel("统计周期")
+                    .accessibilityIdentifier("TokenMeter.Source.Compare.Period")
                     .pickerStyle(.segmented)
                     .controlSize(.mini)
-                    .frame(width: 104)
+                    .frame(width: 112)
                 }
                 if this > 0 || last > 0 {
                     HStack(spacing: 6) {

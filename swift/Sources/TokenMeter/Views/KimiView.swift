@@ -20,6 +20,7 @@ struct KimiView: View {
                     if usageRange != .day { hoursCard(result) }
                     weekChartCard(result)
                     if usageRange == nil { modelsCard(result) }
+                    SourceRecentActivityCard(source: .kimi, kimi: result, range: usageRange ?? .week)
                     privacyCard
                 }
                 SourceAPICostCard(source: .kimi, liveDayModels: state.kimi.result?.dayModels)

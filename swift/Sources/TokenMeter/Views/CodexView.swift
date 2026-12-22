@@ -29,6 +29,7 @@ struct CodexView: View {
                     weekChartCard(r)
                     if usageRange == nil { modelCard(r) }
                     projectCard(r)
+                    SourceRecentActivityCard(source: .codex, codex: r, range: usageRange ?? .week)
                 } else if state.codex.loading {
                     SourceStateView(loading: true, message: "正在读取…")
                 } else if state.codex.error == nil {

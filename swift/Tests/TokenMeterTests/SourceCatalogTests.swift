@@ -30,6 +30,19 @@ final class SourceCatalogTests: XCTestCase {
         XCTAssertFalse(SourceCatalog.descriptor(for: .qwen).capabilities.contains(.skills))
         XCTAssertTrue(SourceCatalog.descriptor(for: .copilot).capabilities.contains(.skills))
         XCTAssertFalse(SourceCatalog.descriptor(for: .copilot).capabilities.contains(.hourlyUsage))
+        XCTAssertFalse(SourceCatalog.descriptor(for: .copilot).capabilities.contains(.recentActivity))
+        XCTAssertFalse(SourceCatalog.descriptor(for: .qwen).capabilities.contains(.recentActivity))
+        XCTAssertFalse(SourceCatalog.descriptor(for: .cursor).capabilities.contains(.recentActivity))
+        XCTAssertFalse(SourceCatalog.descriptor(for: .deepseek).capabilities.contains(.recentActivity))
+        for source in [HistorySource.claude, .codex, .kimi, .opencode, .gemini] {
+            XCTAssertTrue(SourceCatalog.descriptor(for: source).capabilities.contains(.recentActivity), source.rawValue)
+            XCTAssertTrue(SourceCatalog.descriptor(for: source).capabilities.contains(.hourlyUsage), source.rawValue)
+        }
+        // 上游供应商字段仅 OpenCode SQLite 显式记录，其余来源不声明该能力
+        XCTAssertEqual(
+            SourceCatalog.entries.filter { $0.capabilities.contains(.upstreamProvider) }.map(\.source),
+            [.opencode]
+        )
         XCTAssertEqual(SourceCatalog.descriptor(for: .kimi).historyAuthority, .replaceConfirmedEmpty)
         XCTAssertEqual(SourceCatalog.descriptor(for: .codex).historyAuthority, .retainAbsent)
     }

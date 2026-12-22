@@ -194,6 +194,12 @@ struct APIReferenceCostSummary: Equatable {
         unmodelledTokens == 0 && (totalTokens == 0 || matchedTokens == totalTokens && pricedTotal != nil)
     }
 
+    /// 统一金额文案：区分「全缺价/缺汇率（unpriced）」「部分覆盖（至少 $X.XX）」与「完全计价（$X.XX，含已知零价）」。
+    func formattedPricedTotal(unpriced: String = "暂无参考价") -> String {
+        guard let amount = pricedTotal else { return unpriced }
+        return (isFullyPriced ? "" : "至少 ") + Fmt.usd(amount)
+    }
+
     func changeCompared(to prior: APIReferenceCostSummary?) -> Double? {
         guard isFullyPriced, let prior, prior.isFullyPriced,
               let current = pricedTotal, let previous = prior.pricedTotal else { return nil }

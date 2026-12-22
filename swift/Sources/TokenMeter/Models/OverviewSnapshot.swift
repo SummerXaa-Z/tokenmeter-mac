@@ -210,11 +210,15 @@ struct OverviewSnapshot: Equatable {
             modelSamples: modelSamples
         )
 
+        // 按来源目录顺序与 Skill 名字母序稳定遍历，避免 Swift 字典哈希随机化
+        // 导致同名不同大小写 Skill（如 "PDF" 与 "pdf"）在进程间随机翻名。
         skillRankings = PersonalSkillRankings(
-            samples: skillCountBySource.flatMap { source, byName in
-                byName.map {
-                    PersonalSkillRankings.Sample(
-                        source: source, name: $0.key, invocationCount: $0.value)
+            samples: modelSources.flatMap { source in
+                let byName = skillCountBySource[source] ?? [:]
+                return byName.keys.sorted().compactMap { name -> PersonalSkillRankings.Sample? in
+                    guard let count = byName[name] else { return nil }
+                    return PersonalSkillRankings.Sample(
+                        source: source, name: name, invocationCount: count)
                 }
             },
             enabledSources: selection.sources

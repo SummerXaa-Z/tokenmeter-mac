@@ -143,15 +143,17 @@ enum OverviewTrendCSVExport {
         }
         notes.append("来源列按范围内合计降序（与图例一致）；图例点暗隐藏的来源不导出")
         if isHour {
-            // 小时档金额只有日粒度：今日合计写进口径行，不在逐时行里冒充
-            let todaySum = apiValueByTrendBucket.values.reduce(0.0) { sum, bySource in
-                sum + bySource
-                    .filter { included.contains($0.key.overviewChartName) }
-                    .reduce(0.0) { $0 + $1.value }
+            // 小时档金额只有日粒度：今日合计写进口径行，不在逐时行里冒充；
+            // 区分已知零价（有条目且合计 0.00）与缺价（无条目）。
+            let visibleValues = apiValueByTrendBucket.values.flatMap { bySource in
+                bySource.filter { included.contains($0.key.overviewChartName) }.values
             }
-            notes.append(todaySum > 0
-                ? String(format: "小时档无逐时金额；今日 API 等价合计 %.2f USD", todaySum)
-                : "小时档无逐时金额")
+            if !visibleValues.isEmpty {
+                let todaySum = visibleValues.reduce(0.0, +)
+                notes.append(String(format: "小时档无逐时金额；今日 API 等价合计 %.2f USD", todaySum))
+            } else {
+                notes.append("小时档无逐时金额")
+            }
         } else {
             notes.append("API 等价(USD) 与悬停金额同口径（按当日生效价重算），无金额留空；合计行金额留空")
         }

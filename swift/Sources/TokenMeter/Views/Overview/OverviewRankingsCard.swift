@@ -46,6 +46,8 @@ struct OverviewRankingsCard: View {
     var previewSkillId: String? = nil
     // 渲染夹具:强制 Skills 榜来源筛选(离屏渲染无法模拟点徽标)
     var previewSkillSourceFilter: HistorySource? = nil
+    // 渲染夹具:强制模型榜来源筛选(离屏渲染无法模拟选菜单)
+    var previewModelSourceFilter: HistorySource? = nil
     // 渲染夹具:注入确定性的近 30 天日序列(sparkline 真实取数
     // 来自本机按天留存,离屏渲染不可预测);日期随序列携带,
     // 悬停查日文案才能显示对准日
@@ -68,6 +70,8 @@ struct OverviewRankingsCard: View {
     @State private var hoverSkill: PersonalSkillRankings.Entry?
     // Skills 榜来源筛选:点行内来源徽标只看该来源的 Skill,再点还原
     @State private var skillSourceFilter: HistorySource?
+    // 模型榜来源筛选:原生菜单选择单来源,重算占比/排序与 CSV 导出
+    @State private var modelSourceFilter: HistorySource?
     // 迷你柱悬停对准的日序号(指针在柱图上时优先于行悬停文案)
     @State private var sparkDay: (source: HistorySource, model: String, dayIndex: Int)?
     // Skill 迷你条悬停对准的周序号
@@ -140,11 +144,33 @@ struct OverviewRankingsCard: View {
         return sort == .usd ? (summary.pricedTotalUSD ?? -1) : Double(summary.tally.total)
     }
 
-    /// 当前排序档下的完整榜单(排序作用于全量,再由调用方取前 5,
-    /// 避免「范围用量第 6 名」在别的维度下进不了榜)
+    private var availableModelSources: [HistorySource] {
+        PersonalUsageRankings.availableModelSources(rankings.models)
+    }
+
+    private var activeModelSourceFilter: HistorySource? {
+        let selected = previewModelSourceFilter ?? modelSourceFilter
+        guard let selected, availableModelSources.contains(selected) else { return nil }
+        return selected
+    }
+
+    /// 模型榜可见行：来源筛选后按筛选集合重算占比。纯函数供单元测试。
+    static func models(
+        _ entries: [PersonalUsageRankings.ModelEntry],
+        filteredBy source: HistorySource?
+    ) -> [PersonalUsageRankings.ModelEntry] {
+        PersonalUsageRankings.filteredModels(entries, source: source)
+    }
+
+    private var filteredModels: [PersonalUsageRankings.ModelEntry] {
+        Self.models(rankings.models, filteredBy: activeModelSourceFilter)
+    }
+
+    /// 当前排序档下的完整榜单(筛选并排序作用于全量,再由调用方取前 5,
+    /// 避免「范围用量第 6 名」或非主力工具在别的维度下进不了榜)
     private var sortedModels: [PersonalUsageRankings.ModelEntry] {
-        if activeSort == .usage { return rankings.models }
-        return Self.sortedBySortValue(rankings.models) { entry in
+        if activeSort == .usage { return filteredModels }
+        return Self.sortedBySortValue(filteredModels) { entry in
             displayedModelValue(entry) ?? -1
         }
     }
@@ -211,10 +237,11 @@ struct OverviewRankingsCard: View {
             "近 7 天 \(Fmt.tokensShort(week?.tally.total ?? 0))",
             "近 30 天 \(Fmt.tokensShort(month.tally.total))",
         ]
-        if (month.coverage ?? 1) <= 0 {
-            parts.append("30 天 API 等价缺价")
+        if let amount = month.pricedTotalUSD, (month.coverage ?? 1) > 0 {
+            let prefix = (month.coverage ?? 1) < 0.999 ? "至少 " : ""
+            parts.append("30 天 API 等价 \(prefix)\(Fmt.usd(amount))")
         } else {
-            parts.append("30 天 API 等价 \(Fmt.usd(month.totalUSD))")
+            parts.append("30 天 API 等价缺价")
         }
         parts.append("活跃 \(month.activeDays) 天")
         return parts.joined(separator: " · ")
@@ -293,11 +320,18 @@ struct OverviewRankingsCard: View {
         ) {
             ModelRankingCSVExport.makeCSV(
                 rows: exportRows,
-                scopeTitle: range.scopeTitle,
+                scopeTitle: modelExportScopeTitle,
                 sortTitle: activeSort.rawValue
             )
         }
         if let feedback = outcome.successFeedback { exportStatus = feedback }
+    }
+
+    private var modelExportScopeTitle: String {
+        if let filter = activeModelSourceFilter {
+            return "\(range.scopeTitle) · 已筛 \(filter.overviewName)"
+        }
+        return range.scopeTitle
     }
 
     /// 导出行:近 7/30 天与金额走悬停数字同一条下钻管线,断流或缺价
@@ -326,7 +360,8 @@ struct OverviewRankingsCard: View {
     }
 
     var body: some View {
-        let values = Dictionary(uniqueKeysWithValues: rankings.models.map { ($0.id, displayedModelValue($0)) })
+        let visibleModels = filteredModels
+        let values = Dictionary(uniqueKeysWithValues: visibleModels.map { ($0.id, displayedModelValue($0)) })
         let total = values.values.compactMap { $0 }.reduce(0, +)
         OverviewSection {
             VStack(alignment: .leading, spacing: 9) {
@@ -347,15 +382,37 @@ struct OverviewRankingsCard: View {
                     .controlSize(.mini)
                     .frame(width: 132)
                     .help("用量 = \(range.scopeTitle)合计；等价 / 近7天来自近 30 天明细留存")
-                    // 导出当前排序下的完整模型榜（不只前 5）为 CSV
-                    DashboardExportButton(help: "导出模型榜 CSV（当前排序的完整榜单）",
-                                          disabled: rankings.models.isEmpty || !historyReader.canUseSnapshot) {
+                    // 导出当前排序与筛选下的完整模型榜（不只前 5）为 CSV
+                    DashboardExportButton(help: "导出模型榜 CSV（当前筛选与排序的完整榜单）",
+                                          disabled: visibleModels.isEmpty || !historyReader.canUseSnapshot) {
                         exportRankingsCSV()
                     }
                 }
-                Text(activeSort == .usd ? "近 30 天 API 等价参考" : (activeSort == .week ? "近 7 天 Token 占比" : "\(range.scopeTitle) Token 占比"))
-                    .font(Theme.footnoteFont).foregroundStyle(.secondary)
-                if rankings.models.isEmpty {
+                HStack(spacing: 6) {
+                    Text(activeSort == .usd ? "近 30 天 API 等价参考" : (activeSort == .week ? "近 7 天 Token 占比" : "\(range.scopeTitle) Token 占比"))
+                        .font(Theme.footnoteFont).foregroundStyle(.secondary)
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
+                    if availableModelSources.count > 1 || activeModelSourceFilter != nil {
+                        Picker("来源筛选", selection: Binding<HistorySource?>(
+                            get: { activeModelSourceFilter },
+                            set: { modelSourceFilter = $0 }
+                        )) {
+                            Text("全部来源").tag(HistorySource?.none)
+                            ForEach(availableModelSources, id: \.self) { source in
+                                Text(source.overviewName).tag(HistorySource?.some(source))
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .controlSize(.mini)
+                        .fixedSize()
+                        .accessibilityLabel("模型榜来源筛选")
+                        .accessibilityIdentifier("TokenMeter.Rankings.ModelSourceFilter")
+                        .help("按来源筛选模型榜（占比、排序与导出同步更新）")
+                    }
+                }
+                if visibleModels.isEmpty {
                     empty("刷新任一本地用量来源后生成")
                 } else {
                     ForEach(Array(sortedModels.prefix(5).enumerated()), id: \.element.id) {
@@ -368,7 +425,7 @@ struct OverviewRankingsCard: View {
                                 source: entry.source,
                                 value: values[entry.id] ?? nil,
                                 share: activeSort == .usage ? entry.share : ((values[entry.id] ?? nil).flatMap { total > 0 ? $0 / total : nil }),
-                                showsSource: true,
+                                showsSource: activeModelSourceFilter == nil,
                                 highlighted: previewId == entry.id,
                                 sparkline: sparklineValues(source: entry.source, model: entry.model),
                                 onDayHover: { dayIndex in
@@ -476,6 +533,10 @@ struct OverviewRankingsCard: View {
                 ExportFeedbackLine(status: exportStatus ?? previewExportStatus)
             }
         }
+        .onChange(of: modelSourceFilter) { _, _ in
+            hoverEntry = nil
+            sparkDay = nil
+        }
     }
 
     /// 导出当前榜单顺序下的完整 Skills 榜（不只界面前 5）为 CSV;
@@ -556,11 +617,12 @@ struct OverviewRankingsCard: View {
         if let day = sparkDay ?? previewSparkDay,
            let text = Self.sparklineHoverText(
                 source: day.source, model: day.model, dayIndex: day.dayIndex,
-                models: rankings.models, seriesFor: sparklineValues) {
+                models: filteredModels, seriesFor: sparklineValues) {
             return text
         }
         // 夹具强制行优先(渲染无法模拟指针),其次真实悬停行
-        if let entry = hoverEntry ?? rankings.models.first(where: { $0.id == previewRowId }) {
+        if let entry = (hoverEntry.flatMap { current in filteredModels.first { $0.id == current.id } })
+            ?? filteredModels.first(where: { $0.id == previewRowId }) {
             return Self.hoverText(for: entry, state: state, persisted: persisted)
         }
         // 未悬停:占位提示占住同一行高,悬停时版面不跳;附当前排序档,
@@ -792,7 +854,9 @@ private struct ModelSparkline: View {
                     .offset(x: rect.minX, y: 0)
             }
         }
-        .frame(width: 44, height: 14)
+        // 必须 bottomLeading 对齐：ZStack 自身宽度只有单根细柱，默认居中会把
+        // 全部 offset(x:) 往右平移 +22pt，溢出 44pt 命中区与卡片右边距。
+        .frame(width: 44, height: 14, alignment: .bottomLeading)
         .contentShape(Rectangle())
         .onContinuousHover { phase in
             guard let onDayHover else { return }

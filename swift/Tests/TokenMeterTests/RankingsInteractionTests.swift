@@ -172,6 +172,69 @@ final class RankingsInteractionTests: XCTestCase {
         XCTAssertEqual(trendAmount, snapshot.apiReferenceCost.total, accuracy: 1e-9)
     }
 
+    func testModelSourceFilterRecomputesSharesAndRespectsCatalogOrder() throws {
+        let entries = [
+            model("opus-5-5", source: .claude, tokens: 600),
+            model("openai/gpt-5", source: .opencode, tokens: 300),
+            model("anthropic/sonnet", source: .opencode, tokens: 100),
+        ]
+        XCTAssertEqual(PersonalUsageRankings.availableModelSources(entries), [.claude, .opencode])
+
+        let openCodeOnly = OverviewRankingsCard.models(entries, filteredBy: .opencode)
+        XCTAssertEqual(openCodeOnly.map(\.model), ["openai/gpt-5", "anthropic/sonnet"])
+        XCTAssertEqual(openCodeOnly[0].share, 0.75, accuracy: 1e-9)
+        XCTAssertEqual(openCodeOnly[1].share, 0.25, accuracy: 1e-9)
+        XCTAssertEqual(OverviewRankingsCard.models(entries, filteredBy: nil), entries)
+    }
+
+    func testHoverPreviewTextMarksPartialPriceAsLowerBoundAndUnpricedAsUnknown() {
+        let partial = CodingModelDetail.Summary(
+            source: .codex, model: "gpt-5.4",
+            tally: .init(output: 2_000_000),
+            days: [
+                .init(date: "2026-09-24", usd: 15, tally: .init(output: 1_000_000), hasPrice: true),
+                .init(date: "2026-09-25", usd: 0, tally: .init(output: 1_000_000), hasPrice: false),
+            ],
+            coverage: 0.5)
+        let partialText = OverviewRankingsCard.hoverPreviewText(week: partial, month: partial)
+        XCTAssertTrue(partialText.contains("30 天 API 等价 至少 $15.00"), partialText)
+
+        let unpriced = CodingModelDetail.Summary(
+            source: .codex, model: "private-model",
+            tally: .init(output: 1_000_000),
+            days: [.init(date: "2026-09-25", usd: 0, tally: .init(output: 1_000_000), hasPrice: false)],
+            coverage: nil)
+        let unpricedText = OverviewRankingsCard.hoverPreviewText(week: nil, month: unpriced)
+        XCTAssertTrue(unpricedText.contains("30 天 API 等价缺价"), unpricedText)
+        XCTAssertFalse(unpricedText.contains("$0.00"), unpricedText)
+    }
+
+    func testOverviewSkillRankingsDisplayCasingIsDeterministicAcrossRepeatedBuilds() {
+        let today = "2026-10-03"
+        let claude = ClaudeUsageResult(
+            days: [.init(date: today, inputTokens: 1_000, messageCount: 1, sessionCount: 1)],
+            models: [], projects: [], todayHours: [], weekCompare: .empty, skills: [],
+            daySkills: [today: ["PDF": 30]]
+        )
+        let codex = CodexUsageResult(
+            rateLimits: nil, allRateLimits: [],
+            days: [.init(date: today, inputTokens: 1_000, totalTokens: 1_000, sessionCount: 1)],
+            models: [], projects: [], todayHours: [], skills: [],
+            daySkills: [today: ["pdf": 12, "csv": 20]]
+        )
+        let names = (0..<20).map { _ in
+            OverviewSnapshot(
+                selection: .init(sources: [.claude, .codex]),
+                range: .month, history: [], streakHistory: [],
+                deepSeek: nil, claude: claude, codex: codex,
+                openCode: nil, gemini: nil, copilot: nil, cursor: nil,
+                todayKey: today
+            ).skillRankings.entries.map(\.name)
+        }
+        // SourceCatalog 顺序 Claude 在 Codex 前，因此始终稳定为 "PDF"，绝不随字典哈希翻转
+        XCTAssertTrue(names.allSatisfy { $0 == ["PDF", "csv"] }, "出现非确定大小写: \(Set(names))")
+    }
+
     private var skillRankings: PersonalSkillRankings {
         PersonalSkillRankings(samples: [
             .init(source: .claude, name: "pdf", invocationCount: 30),

@@ -85,6 +85,12 @@ final class OpenCodeUsageTests: XCTestCase {
         XCTAssertEqual(result.models[0].model, "openai/gpt-5")
         XCTAssertEqual(result.models[0].totalTokens, 385)
         XCTAssertEqual(result.models[0].cost, 0.30, accuracy: 0.000_001)
+        XCTAssertEqual(result.pricedWeekNativeCost ?? -1, 0.30, accuracy: 0.000_001)
+        XCTAssertFalse(result.isNativeCostPartial)
+        XCTAssertEqual(result.recentEvents.count, 2)
+        XCTAssertEqual(result.recentEvents[0].upstreamProvider, "openai")
+        XCTAssertEqual(result.recentEvents[0].model, "openai/gpt-5")
+        XCTAssertEqual(result.recentEvents[0].nativeEstimatedCostUSD ?? -1, 0.05, accuracy: 0.000_001)
         XCTAssertEqual(result.todayHours[9].totalTokens, 370)
         XCTAssertEqual(result.todayHours[10].totalTokens, 15)
         XCTAssertEqual(result.todayHours[11].totalTokens, 0)
@@ -149,6 +155,58 @@ final class OpenCodeUsageTests: XCTestCase {
         XCTAssertEqual(result.weekMessages, 1)
         XCTAssertEqual(result.weekSessions, 1)
         XCTAssertEqual(result.models.map(\.model), ["anthropic/claude-sonnet"])
+    }
+
+    func testMissingNativeCostRemainsNilRatherThanZeroAndFlagsPartialCoverage() throws {
+        let database = try makeDatabase()
+        defer { try? FileManager.default.removeItem(at: database.deletingLastPathComponent()) }
+
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(secondsFromGMT: 0))
+        let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-08-12T12:00:00Z"))
+
+        try insertMessage(
+            into: database,
+            id: "missing-cost",
+            sessionID: "session-x",
+            createdAt: milliseconds("2026-08-12T09:00:00Z"),
+            data: [
+                "role": "assistant",
+                "providerID": "custom-relay",
+                "modelID": "private-model",
+                "time": ["created": milliseconds("2026-08-12T09:00:00Z")],
+                "tokens": ["input": 100, "output": 20],
+            ]
+        )
+
+        let unpricedOnly = try OpenCodeUsage.load(databaseURL: database, now: now, calendar: calendar)
+        XCTAssertNil(unpricedOnly.pricedWeekNativeCost)
+        XCTAssertFalse(unpricedOnly.isNativeCostPartial)
+        XCTAssertEqual(unpricedOnly.recentEvents.count, 1)
+        XCTAssertNil(unpricedOnly.recentEvents[0].nativeEstimatedCostUSD)
+        XCTAssertEqual(unpricedOnly.recentEvents[0].upstreamProvider, "custom-relay")
+
+        try insertMessage(
+            into: database,
+            id: "explicit-cost",
+            sessionID: "session-x",
+            createdAt: milliseconds("2026-08-12T10:00:00Z"),
+            data: [
+                "role": "assistant",
+                "providerID": "openai",
+                "modelID": "gpt-5",
+                "time": ["created": milliseconds("2026-08-12T10:00:00Z")],
+                "tokens": ["input": 100, "output": 20],
+                "cost": 0.25,
+            ]
+        )
+
+        let partial = try OpenCodeUsage.load(databaseURL: database, now: now, calendar: calendar)
+        XCTAssertEqual(try XCTUnwrap(partial.pricedWeekNativeCost), 0.25, accuracy: 0.000_001)
+        XCTAssertTrue(partial.isNativeCostPartial)
+        XCTAssertEqual(partial.recentEvents.count, 2)
+        XCTAssertEqual(try XCTUnwrap(partial.recentEvents[0].nativeEstimatedCostUSD), 0.25, accuracy: 0.000_001)
+        XCTAssertNil(partial.recentEvents[1].nativeEstimatedCostUSD)
     }
 
     func testCollectorRegistryIncludesOpenCodeAsProductSource() throws {

@@ -5,7 +5,9 @@ import Foundation
 enum SourceCatalog {
     enum Access { case localSessions, authenticatedAccount }
     enum HistoryAuthority { case replaceConfirmedEmpty, retainAbsent }
-    enum Capability: Hashable { case dailyUsage, modelDetail, skills, hourlyUsage }
+    enum Capability: Hashable {
+        case dailyUsage, modelDetail, skills, hourlyUsage, recentActivity, upstreamProvider
+    }
 
     struct Descriptor: Identifiable {
         let source: HistorySource
@@ -40,24 +42,24 @@ enum SourceCatalog {
               capabilities: [.dailyUsage], roots: { [] }, isAvailable: { true }),
         .init(source: .claude, provider: .claude, displayName: "Claude",
               access: .localSessions, historyAuthority: .replaceConfirmedEmpty,
-              capabilities: [.dailyUsage, .modelDetail, .skills, .hourlyUsage],
+              capabilities: [.dailyUsage, .modelDetail, .skills, .hourlyUsage, .recentActivity],
               roots: { [ClaudeUsage.projectsDir] }, isAvailable: { ClaudeUsage.isAvailable }),
         .init(source: .codex, provider: .codex, displayName: "Codex",
               access: .localSessions, historyAuthority: .retainAbsent,
-              capabilities: [.dailyUsage, .modelDetail, .skills, .hourlyUsage],
+              capabilities: [.dailyUsage, .modelDetail, .skills, .hourlyUsage, .recentActivity],
               roots: { [CodexUsage.sessionsDir] }, isAvailable: { CodexUsage.isAvailable }),
         .init(source: .kimi, provider: .kimi, displayName: "Kimi Code",
               access: .localSessions, historyAuthority: .replaceConfirmedEmpty,
-              capabilities: [.dailyUsage, .modelDetail, .hourlyUsage],
+              capabilities: [.dailyUsage, .modelDetail, .hourlyUsage, .recentActivity],
               roots: { KimiUsage.defaultHomes }, isAvailable: { KimiUsage.isAvailable }),
         .init(source: .opencode, provider: .opencode, displayName: "OpenCode",
               access: .localSessions, historyAuthority: .retainAbsent,
-              capabilities: [.dailyUsage, .modelDetail, .hourlyUsage],
+              capabilities: [.dailyUsage, .modelDetail, .hourlyUsage, .recentActivity, .upstreamProvider],
               roots: { [OpenCodeUsage.databaseURL, URL(fileURLWithPath: OpenCodeUsage.databaseURL.path + "-wal")] },
               isAvailable: { OpenCodeUsage.isAvailable }),
         .init(source: .gemini, provider: .gemini, displayName: "Gemini CLI",
               access: .localSessions, historyAuthority: .retainAbsent,
-              capabilities: [.dailyUsage, .modelDetail, .hourlyUsage],
+              capabilities: [.dailyUsage, .modelDetail, .hourlyUsage, .recentActivity],
               roots: { [GeminiUsage.sessionsRoot] }, isAvailable: { GeminiUsage.isAvailable }),
         .init(source: .copilot, provider: .copilot, displayName: "GitHub Copilot",
               access: .localSessions, historyAuthority: .retainAbsent,

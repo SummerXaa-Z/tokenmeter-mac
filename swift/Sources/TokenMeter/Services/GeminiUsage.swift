@@ -50,6 +50,10 @@ struct GeminiUsageResult: Equatable {
     let todayHours: [GeminiHourUsage]
     // 日期 → 模型 → 互斥五类 Token，落盘为按天模型明细
     var dayModels: [String: [String: ModelTokenTally]] = [:]
+    // 窗口内最近有界逐消息明细（纯内存）
+    var recentEvents: [LocalUsageActivityItem] = []
+    // 截断前的窗口内非零消息总条数
+    var recentEventsTotalCount: Int = 0
 
     var today: GeminiDayUsage? { days.last }
     var weekTotal: Int { days.reduce(0) { $0 + $1.totalTokens } }
@@ -184,6 +188,7 @@ enum GeminiUsage {
         var dayModels: [String: [String: ModelTokenTally]] = [:]
         var sessionsByDay: [String: Set<String>] = [:]
         var todayHours: [Int: Int] = [:]
+        var rawEvents: [LocalUsageActivityItem] = []
         let todayKey = localDayKey(now, calendar: calendar)
 
         for (_, entry) in sessions {
@@ -211,9 +216,16 @@ enum GeminiUsage {
                 model.reasoningTokens += message.reasoningTokens
                 model.messageCount += 1
                 models[message.model] = model
-                dayModels[dayKey, default: [:]][message.model, default: .init()] += ModelTokenTally(
+                let tally = ModelTokenTally(
                     input: message.inputTokens, cached: message.cachedTokens,
                     output: message.outputTokens, reasoning: message.reasoningTokens)
+                dayModels[dayKey, default: [:]][message.model, default: .init()] += tally
+                if !tally.isEmpty {
+                    rawEvents.append(LocalUsageActivityItem(
+                        id: "", source: .gemini, granularity: .request,
+                        timestamp: message.timestamp, usageDate: dayKey, model: message.model,
+                        upstreamProvider: nil, tally: tally, nativeEstimatedCostUSD: nil))
+                }
             }
         }
 
@@ -231,8 +243,11 @@ enum GeminiUsage {
         let hourRows = (0..<24).map {
             GeminiHourUsage(hour: $0, totalTokens: todayHours[$0] ?? 0)
         }
+        let activity = LocalUsageActivity.boundedBatch(rawEvents)
         return GeminiUsageResult(days: dayRows, models: modelRows, todayHours: hourRows,
-                                 dayModels: dayModels.compactMapValues(ModelTokenTally.nonEmpty))
+                                 dayModels: dayModels.compactMapValues(ModelTokenTally.nonEmpty),
+                                 recentEvents: activity.items,
+                                 recentEventsTotalCount: activity.totalCount)
     }
 
     private static func sessionFiles(in root: URL, modifiedSince cutoff: Date) throws -> [URL] {

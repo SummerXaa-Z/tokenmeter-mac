@@ -80,6 +80,22 @@ struct OverviewView: View {
                         .font(Theme.cardTitleFont)
                         .padding(.vertical, 12)
                     }
+                    if !sourceSelection.sources.isEmpty {
+                        DisclosureGroup("近期请求与事件明细") {
+                            OverviewActivityCard(
+                                enabledSources: sourceSelection.sources,
+                                claude: state.claude.result,
+                                codex: state.codex.result,
+                                kimi: state.kimi.result,
+                                openCode: state.opencode.result,
+                                gemini: state.gemini.result,
+                                range: range,
+                                onOpenModel: onOpenModel
+                            )
+                        }
+                        .font(Theme.cardTitleFont)
+                        .padding(.vertical, 12)
+                    }
                     OverviewProfileCard(profile: data.profile, range: range)
                 }
                 if !data.mergedHistory.isEmpty {

@@ -24,7 +24,7 @@ struct OverviewAPICostCard: View {
                     }
                 }
                 HStack(spacing: 6) {
-                    Text(summary.pricedTotal.map { Fmt.usd($0) } ?? "暂无参考价")
+                    Text(summary.formattedPricedTotal(unpriced: "暂无参考价"))
                         .font(.system(size: 16, weight: .bold, design: .rounded))
                         .foregroundStyle(Theme.brand)
                     if let prior = priorSummary {
@@ -82,7 +82,7 @@ struct OverviewAPICostCard: View {
         case 30: name = "前 30 天"
         default: name = "上期"
         }
-        return "\(name) \(prior.pricedTotal.map { Fmt.usd($0) } ?? "—")"
+        return "\(name) \(prior.formattedPricedTotal(unpriced: "—"))"
     }
 
     private func amountRow(rank: Int, amount: APIReferenceCostSummary.ModelAmount) -> some View {

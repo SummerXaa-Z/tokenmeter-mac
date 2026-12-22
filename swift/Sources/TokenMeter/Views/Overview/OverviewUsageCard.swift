@@ -43,6 +43,14 @@ struct OverviewUsageCard: View {
         return (total / max(days, 1), days)
     }
 
+    /// 首页右侧 API 等价金额文本：区分「无明细/全缺价（—）」「部分计价（至少 $X.XX）」
+    /// 与「完全计价（$X.XX，含已知零价模型）」。未知价格或缺汇率绝不显示为 $0.00。
+    static func referenceAmountText(for cost: APIReferenceCostSummary) -> String {
+        guard cost.totalTokens > 0 else { return "—" }
+        guard let amount = cost.pricedTotal else { return "—" }
+        return (cost.isFullyPriced ? "" : "至少 ") + Fmt.usd(amount)
+    }
+
     var body: some View {
         OverviewSection {
             VStack(alignment: .leading, spacing: 0) {
@@ -63,9 +71,11 @@ struct OverviewUsageCard: View {
                     VStack(alignment: .trailing, spacing: 3) {
                         Text("API 等价参考")
                             .font(Theme.detailFont).foregroundStyle(.secondary)
-                        Text(snapshot.apiReferenceCost.amounts.isEmpty ? "—" : Fmt.usd(snapshot.apiReferenceCost.total))
+                        Text(Self.referenceAmountText(for: snapshot.apiReferenceCost))
                             .font(.system(size: 20, weight: .bold, design: .rounded))
                             .foregroundStyle(Theme.codex)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                         Text(snapshot.apiReferenceCost.coverage.map { "明细价格覆盖 \(Int(($0 * 100).rounded()))%" } ?? "暂无参考价")
                             .font(Theme.footnoteFont).foregroundStyle(.secondary)
                     }

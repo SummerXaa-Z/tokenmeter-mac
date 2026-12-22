@@ -117,4 +117,31 @@ final class OverviewTrendCSVExportTests: XCTestCase {
             OverviewTrendCSVExport.suggestedFilename(range: .all, todayKey: "2026-10-03"),
             "TokenMeter-trend-all-2026-10-03.csv")
     }
+
+    func testKnownZeroAmountIsPreservedInDayAndHourModeWhileUnpricedStaysBlank() {
+        let dayCSV = OverviewTrendCSVExport.makeCSV(
+            trend: [
+                point("2026-10-02", label: "10/2", source: .claude, tokens: 100),
+                point("2026-10-03", label: "10/3", source: .claude, tokens: 200),
+            ],
+            granularity: .day,
+            rangeTitle: "近 7 天",
+            apiValueByTrendBucket: ["2026-10-02": [.claude: 0.0]],
+            todayKey: "2026-10-03")
+        let dayRows = parseRows(dayCSV)
+        XCTAssertEqual(dayRows[1].last, "0.00")
+        XCTAssertEqual(dayRows[2].last, "")
+
+        let hourZeroCSV = OverviewTrendCSVExport.makeCSV(
+            trend: [point("2026-10-03", label: "10/3", source: .claude, tokens: 100, hour: 9)],
+            granularity: .hour,
+            rangeTitle: "今日",
+            apiValueByTrendBucket: ["2026-10-03": [.claude: 0.0]],
+            todayKey: "2026-10-03")
+        XCTAssertTrue(hourZeroCSV.contains("小时档无逐时金额；今日 API 等价合计 0.00 USD"), hourZeroCSV)
+
+        XCTAssertEqual(OverviewTrendCard.amountText(summing: [.claude: 0.0]), "$0.00")
+        XCTAssertNil(OverviewTrendCard.amountText(summing: [.claude: 0.0], hiddenSources: ["Claude"]))
+        XCTAssertNil(OverviewTrendCard.amountText(summing: [:]))
+    }
 }

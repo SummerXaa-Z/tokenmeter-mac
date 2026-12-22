@@ -57,6 +57,10 @@ struct KimiUsageResult: Equatable {
     let todayHours: [KimiHourUsage]
     // 日期 → 模型 → 互斥五类 Token，落盘为按天模型明细
     var dayModels: [String: [String: ModelTokenTally]] = [:]
+    // 窗口内最近有界逐请求明细（纯内存）
+    var recentEvents: [LocalUsageActivityItem] = []
+    // 截断前的窗口内非零记录总条数
+    var recentEventsTotalCount: Int = 0
 
     var today: KimiDayUsage? { days.last }
     var weekTotal: Int { days.reduce(0) { kimiSaturatedAdd($0, $1.totalTokens) } }
@@ -276,6 +280,7 @@ enum KimiUsage {
         var dayModels: [String: [String: ModelTokenTally]] = [:]
         var sessionsByDay: [String: Set<String>] = [:]
         var todayHours: [Int: Int] = [:]
+        var rawEvents: [LocalUsageActivityItem] = []
         let todayKey = localDayKey(now, calendar: calendar)
 
         for (sessionID, session) in selected {
@@ -311,9 +316,16 @@ enum KimiUsage {
                     model.outputTokens = kimiSaturatedAdd(model.outputTokens, record.output)
                     model.messageCount = kimiSaturatedAdd(model.messageCount, 1)
                     models[record.model] = model
-                    dayModels[dayKey, default: [:]][record.model, default: .init()] += ModelTokenTally(
+                    let tally = ModelTokenTally(
                         input: record.input, cached: record.cached,
                         cacheWrite: record.cacheCreation, output: record.output)
+                    dayModels[dayKey, default: [:]][record.model, default: .init()] += tally
+                    if !tally.isEmpty {
+                        rawEvents.append(LocalUsageActivityItem(
+                            id: "", source: .kimi, granularity: .request,
+                            timestamp: record.timestamp, usageDate: dayKey, model: record.model,
+                            upstreamProvider: nil, tally: tally, nativeEstimatedCostUSD: nil))
+                    }
                 }
             }
         }
@@ -332,8 +344,11 @@ enum KimiUsage {
         let hourRows = (0..<24).map {
             KimiHourUsage(hour: $0, totalTokens: todayHours[$0] ?? 0)
         }
+        let activity = LocalUsageActivity.boundedBatch(rawEvents)
         return KimiUsageResult(days: dayRows, models: modelRows, todayHours: hourRows,
-                               dayModels: dayModels.compactMapValues(ModelTokenTally.nonEmpty))
+                               dayModels: dayModels.compactMapValues(ModelTokenTally.nonEmpty),
+                               recentEvents: activity.items,
+                               recentEventsTotalCount: activity.totalCount)
     }
 
     // MARK: - 路径发现

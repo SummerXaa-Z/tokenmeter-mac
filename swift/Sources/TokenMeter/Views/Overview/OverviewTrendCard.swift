@@ -237,15 +237,21 @@ struct OverviewTrendCard: View {
         return amountText(summing: bySource)
     }
 
-    // 图例隐藏的来源不计入金额，与说明行的 token 合计同口径
+    // 图例隐藏的来源不计入金额，与说明行的 token 合计同口径；
+    // 已知零价（字典中有条目且合计为 0）与缺价（无条目或已全部隐藏）分开处理。
     private func amountText(
         summing bySource: [HistorySource: Double]
     ) -> String? {
-        let visible = bySource
-            .filter { !hiddenSources.contains($0.key.overviewChartName) }
-            .reduce(0.0) { $0 + $1.value }
-        guard visible > 0 else { return nil }
-        return Fmt.usd(visible)
+        Self.amountText(summing: bySource, hiddenSources: hiddenSources)
+    }
+
+    static func amountText(
+        summing bySource: [HistorySource: Double],
+        hiddenSources: Set<String> = []
+    ) -> String? {
+        let visible = bySource.filter { !hiddenSources.contains($0.key.overviewChartName) }
+        guard !visible.isEmpty else { return nil }
+        return Fmt.usd(visible.values.reduce(0.0, +))
     }
 
     // 图例 chip 悬停:说明行临时切到该来源的范围内合计,多来源横比不用

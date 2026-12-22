@@ -16,8 +16,10 @@ struct OpenCodeView: View {
                 ScopedSourceUsageCard(source: .opencode)
                 SourceCollectionContent(cache: state.opencode, emptyMessage: "未找到 OpenCode 本地数据") { result in
                     if usageRange == nil { todayCard(result) }
+                    if usageRange != .day { hoursCard(result) }
                     weekChartCard(result)
                     if usageRange == nil { modelsCard(result) }
+                    SourceRecentActivityCard(source: .opencode, openCode: result, range: usageRange ?? .week)
                     privacyCard
                 }
                 SourceAPICostCard(source: .opencode, liveDayModels: state.opencode.result?.dayModels)
@@ -65,6 +67,15 @@ struct OpenCodeView: View {
         }
     }
 
+    private func hoursCard(_ result: OpenCodeUsageResult) -> some View {
+        SourceHourCard(
+            source: .opencode,
+            bars: (result.hourlyTokens(on: DateUtil.key(now)) ?? [:]).sorted { $0.key < $1.key }.map { .init(hour: $0.key, tokens: $0.value) },
+            observedDate: result.days.last?.date,
+            color: Theme.opencode
+        )
+    }
+
     private func weekChartCard(_ result: OpenCodeUsageResult) -> some View {
         SourceTrendCard(
             source: .opencode,
@@ -86,8 +97,8 @@ struct OpenCodeView: View {
                     Label("模型分布（近 7 天）", systemImage: "cpu")
                         .font(.system(size: 12, weight: .semibold))
                     Spacer()
-                    if result.weekCost > 0 {
-                        Text("原生估算 \(Fmt.usd(result.weekCost))")
+                    if let nativeCost = result.pricedWeekNativeCost {
+                        Text((result.isNativeCostPartial ? "原生估算至少 " : "原生估算 ") + Fmt.usd(nativeCost))
                             .font(.system(size: 11)).foregroundStyle(.secondary)
                     }
                 }

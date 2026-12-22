@@ -93,4 +93,28 @@ struct PersonalUsageRankings: Equatable {
             return $0.model.localizedCaseInsensitiveCompare($1.model) == .orderedAscending
         }
     }
+
+    /// 来源筛选后的模型榜：只保留该来源的模型行，并按该来源合计重算占比。
+    static func filteredModels(
+        _ entries: [ModelEntry],
+        source: HistorySource?
+    ) -> [ModelEntry] {
+        guard let source else { return entries }
+        let kept = entries.filter { $0.source == source }
+        let total = kept.reduce(0) { $0 + $1.totalTokens }
+        return kept.map { entry in
+            ModelEntry(
+                source: entry.source,
+                model: entry.model,
+                totalTokens: entry.totalTokens,
+                share: total > 0 ? Double(entry.totalTokens) / Double(total) : 0
+            )
+        }
+    }
+
+    /// 当前榜单中实际出现过的来源（保持 SourceCatalog 既定顺序）。
+    static func availableModelSources(_ entries: [ModelEntry]) -> [HistorySource] {
+        let present = Set(entries.map(\.source))
+        return SourceCatalog.codingAgentSources.filter(present.contains)
+    }
 }

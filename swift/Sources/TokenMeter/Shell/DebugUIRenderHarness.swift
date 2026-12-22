@@ -978,6 +978,232 @@ enum DebugUIRenderHarness {
         return host
     }
 
+    // 近期本地请求 / 事件明细夹具：覆盖逐请求、Codex 事件增量、OpenCode 显式供应商、
+    // 缺价模型（绝不当零）、聚合来源限制提示与 420pt 窄面板布局；锚定 renderNow 保证确定性。
+    private static func activityFixture() -> some View {
+        let now = PreviewData.renderNow
+        let today = DateUtil.key(now)
+        let claude = ClaudeUsageResult(
+            days: [], models: [], projects: [], todayHours: [], weekCompare: .empty, skills: [],
+            recentEvents: LocalUsageActivity.bounded([
+                LocalUsageActivityItem(
+                    id: "", source: .claude, granularity: .request,
+                    timestamp: now.addingTimeInterval(-600), usageDate: today,
+                    model: "opus-5-5", upstreamProvider: nil,
+                    tally: .init(input: 12_000, cached: 180_000, cacheWrite: 8_000, output: 3_500),
+                    nativeEstimatedCostUSD: nil),
+            ]))
+        let codex = CodexUsageResult(
+            rateLimits: nil, allRateLimits: [], days: [], models: [], projects: [],
+            todayHours: [], skills: [],
+            recentEvents: LocalUsageActivity.bounded([
+                LocalUsageActivityItem(
+                    id: "", source: .codex, granularity: .eventDelta,
+                    timestamp: now.addingTimeInterval(-1_800), usageDate: today,
+                    model: "gpt-5.4 (xhigh)", upstreamProvider: nil,
+                    tally: .init(input: 40_000, cached: 220_000, output: 6_000, reasoning: 2_000),
+                    nativeEstimatedCostUSD: nil),
+            ]))
+        let openCode = OpenCodeUsageResult(
+            days: [], models: [], todayHours: [],
+            recentEvents: LocalUsageActivity.bounded([
+                LocalUsageActivityItem(
+                    id: "", source: .opencode, granularity: .request,
+                    timestamp: now.addingTimeInterval(-3_600), usageDate: today,
+                    model: "openai/gpt-5", upstreamProvider: "openai",
+                    tally: .init(input: 50_000, cached: 90_000, output: 10_000),
+                    nativeEstimatedCostUSD: 0.17),
+                LocalUsageActivityItem(
+                    id: "", source: .opencode, granularity: .request,
+                    timestamp: now.addingTimeInterval(-5_400), usageDate: today,
+                    model: "custom-relay/private-coder-preview-x", upstreamProvider: "custom-relay",
+                    tally: .init(input: 30_000, output: 4_000),
+                    nativeEstimatedCostUSD: nil),
+            ]))
+        return ScrollView {
+            VStack(spacing: 12) {
+                OverviewActivityCard(
+                    enabledSources: [.claude, .codex, .opencode, .copilot, .qwen, .cursor],
+                    claude: claude, codex: codex, openCode: openCode,
+                    range: .week,
+                    previewExportStatus: "已导出 TokenMeter-activity-\(today).csv · 12:00")
+            }
+            .padding(14)
+        }
+    }
+
+    // 近期明细超长名称 + 200 条上限截断夹具：验证超长供应商/模型名在 420pt 面板不越界，
+    // 以及触发上限后显式展示样本覆盖提示而非伪装完整总量。
+    private static func activityLongNamesTruncatedFixture() -> some View {
+        let now = PreviewData.renderNow
+        let today = DateUtil.key(now)
+        let longModel = "custom-relay/experimental-super-long-model-name-2026-10-03-preview-build-99"
+        let longProvider = "very-long-upstream-provider-name"
+        var rawEvents: [LocalUsageActivityItem] = [
+            LocalUsageActivityItem(
+                id: "", source: .opencode, granularity: .request,
+                timestamp: now.addingTimeInterval(-300), usageDate: today,
+                model: longModel, upstreamProvider: longProvider,
+                tally: .init(input: 50_000, cached: 100_000, output: 5_000),
+                nativeEstimatedCostUSD: nil),
+        ]
+        for idx in 1..<245 {
+            rawEvents.append(LocalUsageActivityItem(
+                id: "", source: .opencode, granularity: .request,
+                timestamp: now.addingTimeInterval(Double(-300 - idx * 30)), usageDate: today,
+                model: "openai/gpt-5", upstreamProvider: "openai",
+                tally: .init(input: 1_000, cached: 2_000, output: 200),
+                nativeEstimatedCostUSD: nil))
+        }
+        let batch = LocalUsageActivity.boundedBatch(rawEvents)
+        let openCode = OpenCodeUsageResult(
+            days: [], models: [], todayHours: [],
+            recentEvents: batch.items,
+            recentEventsTotalCount: batch.totalCount
+        )
+        return ScrollView {
+            VStack(spacing: 12) {
+                OverviewActivityCard(
+                    enabledSources: [.opencode, .copilot],
+                    openCode: openCode,
+                    range: .day,
+                    initialFilter: .init(
+                        source: .opencode,
+                        upstreamProvider: longProvider,
+                        model: longModel
+                    )
+                )
+            }
+            .padding(14)
+        }
+    }
+
+    // OpenCode / Gemini 非空合成页：覆盖补齐的 SourceHourCard 今日分时柱图、
+    // OpenCode 原生估算部分覆盖（原生估算至少 $X.XX）与来源页折叠近期明细区。
+    // 使用独立内存 AppState，不改 PreviewData 全局种子，不影响其他夹具。
+    private static func openCodeHoursFixture() -> some View {
+        let now = PreviewData.renderNow
+        let today = DateUtil.key(now)
+        let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: now).map(DateUtil.key) ?? today
+        let hours = (0..<24).map { hour -> OpenCodeHourUsage in
+            let tokens: Int
+            switch hour {
+            case 9: tokens = 120_000
+            case 10: tokens = 340_000
+            case 11: tokens = 210_000
+            default: tokens = 0
+            }
+            return OpenCodeHourUsage(hour: hour, totalTokens: tokens)
+        }
+        let batch = LocalUsageActivity.boundedBatch([
+            .init(id: "", source: .opencode, granularity: .request,
+                  timestamp: now.addingTimeInterval(-600), usageDate: today,
+                  model: "openai/gpt-5", upstreamProvider: "openai",
+                  tally: .init(input: 80_000, cached: 110_000, output: 20_000),
+                  nativeEstimatedCostUSD: 0.25),
+            .init(id: "", source: .opencode, granularity: .request,
+                  timestamp: now.addingTimeInterval(-3600), usageDate: today,
+                  model: "custom-relay/private-coder", upstreamProvider: "custom-relay",
+                  tally: .init(input: 100_000, output: 20_000),
+                  nativeEstimatedCostUSD: nil),
+        ])
+        let result = OpenCodeUsageResult(
+            days: [
+                .init(date: yesterday, inputTokens: 150_000, cachedInputTokens: 200_000,
+                      cacheWriteTokens: 0, outputTokens: 30_000, reasoningTokens: 0,
+                      messageCount: 3, sessionCount: 1),
+                .init(date: today, inputTokens: 260_000, cachedInputTokens: 350_000,
+                      cacheWriteTokens: 10_000, outputTokens: 50_000, reasoningTokens: 0,
+                      messageCount: 4, sessionCount: 2),
+            ],
+            models: [
+                .init(model: "openai/gpt-5", inputTokens: 250_000, cachedInputTokens: 450_000,
+                      cacheWriteTokens: 10_000, outputTokens: 55_000, reasoningTokens: 0,
+                      messageCount: 5, cost: 0.25),
+                .init(model: "custom-relay/private-coder", inputTokens: 160_000, cachedInputTokens: 100_000,
+                      cacheWriteTokens: 0, outputTokens: 25_000, reasoningTokens: 0,
+                      messageCount: 2, cost: 0),
+            ],
+            todayHours: hours,
+            dayModels: [
+                today: [
+                    "openai/gpt-5": .init(input: 160_000, cached: 350_000, cacheWrite: 10_000, output: 30_000),
+                    "custom-relay/private-coder": .init(input: 100_000, output: 20_000),
+                ],
+            ],
+            nativeCostMessageCount: 5,
+            recentEvents: batch.items,
+            recentEventsTotalCount: batch.totalCount
+        )
+        let isolated = AppState()
+        isolated.opencodeEnabled = true
+        isolated.opencode.result = result
+        let history = HistorySnapshotReader.Snapshot(
+            daily: result.days.map { .init(date: $0.date, bySource: [.opencode: $0.totalTokens], cost: 0) },
+            models: result.dayModels.keys.sorted().map { date in
+                ModelUsageDay(date: date, bySource: [.opencode: .init(models: result.dayModels[date] ?? [:], sessions: 2)])
+            }
+        )
+        let reader = HistorySnapshotReader(initial: history, read: { history })
+        return OpenCodeView(onBack: {}, onSettings: {})
+            .environmentObject(isolated)
+            .environmentObject(reader)
+    }
+
+    private static func geminiHoursFixture() -> some View {
+        let now = PreviewData.renderNow
+        let today = DateUtil.key(now)
+        let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: now).map(DateUtil.key) ?? today
+        let hours = (0..<24).map { hour -> GeminiHourUsage in
+            let tokens: Int
+            switch hour {
+            case 8: tokens = 95_000
+            case 10: tokens = 260_000
+            case 11: tokens = 185_000
+            default: tokens = 0
+            }
+            return GeminiHourUsage(hour: hour, totalTokens: tokens)
+        }
+        let batch = LocalUsageActivity.boundedBatch([
+            .init(id: "", source: .gemini, granularity: .request,
+                  timestamp: now.addingTimeInterval(-900), usageDate: today,
+                  model: "gemini-3.8-flash", upstreamProvider: nil,
+                  tally: .init(input: 120_000, cached: 240_000, output: 40_000, reasoning: 20_000),
+                  nativeEstimatedCostUSD: nil),
+        ])
+        let result = GeminiUsageResult(
+            days: [
+                .init(date: yesterday, inputTokens: 100_000, cachedInputTokens: 150_000,
+                      outputTokens: 30_000, reasoningTokens: 10_000, messageCount: 2, sessionCount: 1),
+                .init(date: today, inputTokens: 180_000, cachedInputTokens: 280_000,
+                      outputTokens: 55_000, reasoningTokens: 25_000, messageCount: 3, sessionCount: 2),
+            ],
+            models: [
+                .init(model: "gemini-3.8-flash", inputTokens: 280_000, cachedInputTokens: 430_000,
+                      outputTokens: 85_000, reasoningTokens: 35_000, messageCount: 5),
+            ],
+            todayHours: hours,
+            dayModels: [
+                today: ["gemini-3.8-flash": .init(input: 180_000, cached: 280_000, output: 55_000, reasoning: 25_000)],
+            ],
+            recentEvents: batch.items,
+            recentEventsTotalCount: batch.totalCount
+        )
+        let isolated = AppState()
+        isolated.geminiEnabled = true
+        isolated.gemini.result = result
+        let history = HistorySnapshotReader.Snapshot(
+            daily: result.days.map { .init(date: $0.date, bySource: [.gemini: $0.totalTokens], cost: 0) },
+            models: result.dayModels.keys.sorted().map { date in
+                ModelUsageDay(date: date, bySource: [.gemini: .init(models: result.dayModels[date] ?? [:], sessions: 2)])
+            }
+        )
+        let reader = HistorySnapshotReader(initial: history, read: { history })
+        return GeminiView(onBack: {}, onSettings: {})
+            .environmentObject(isolated)
+            .environmentObject(reader)
+    }
+
     // 用法：TokenMeter --ui-render=<dir>。为每个页面在亮/暗两种外观下
     // 生成 <page>-<appearance>.png 后退出。窗口放在屏幕外，用户无感。
     static func render(appState: AppState, outputPath: String) {
@@ -1172,6 +1398,15 @@ enum DebugUIRenderHarness {
             // 缓存命中卡三处新导出按钮与反馈行(三种不同类型卡同页)
             ("export-final-fixture", hosting(
                 Self.exportFinalFixture(), height: 1000)),
+            // 近期本地请求/事件明细卡:含筛选、OpenCode 上游供应商、缺价与汇总来源边界
+            ("activity-fixture", hosting(
+                Self.activityFixture(), height: 680)),
+            ("activity-long-names-fixture", hosting(
+                Self.activityLongNamesTruncatedFixture(), height: 560)),
+            ("opencode-hours-fixture", hosting(
+                Self.openCodeHoursFixture(), height: 1320)),
+            ("gemini-hours-fixture", hosting(
+                Self.geminiHoursFixture(), height: 1240)),
         ]
 
         let expectedSizes = pages.map { $0.view.bounds.size }

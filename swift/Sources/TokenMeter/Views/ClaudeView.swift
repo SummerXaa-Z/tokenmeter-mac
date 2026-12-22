@@ -25,6 +25,7 @@ struct ClaudeView: View {
                     weekCompareCard(r)
                     if usageRange == nil { modelCard(r) }
                     projectCard(r)
+                    SourceRecentActivityCard(source: .claude, claude: r, range: usageRange ?? .week)
                 } else if state.claude.loading {
                     SourceStateView(loading: true, message: "正在读取…")
                 } else if state.claude.error == nil {

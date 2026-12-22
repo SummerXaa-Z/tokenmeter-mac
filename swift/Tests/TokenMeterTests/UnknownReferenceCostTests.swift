@@ -79,5 +79,29 @@ final class UnknownReferenceCostTests: XCTestCase {
         XCTAssertFalse(summary.isFullyPriced)
         XCTAssertNil(summary.changeCompared(to: summary))
         XCTAssertEqual(summary.unpricedModels, ["EUR"])
+        XCTAssertEqual(summary.formattedPricedTotal(), "至少 $1.00")
+    }
+
+    func testFormattedPricedTotalDistinguishesFullKnownZeroPartialAndUnpriced() {
+        let estimator = APICostEstimator(snapshots: [
+            .init(model: "paid", aliases: [], effectiveFrom: "2026-01-01", currency: "USD",
+                  perMillion: .init(newInput: 2, cachedInput: 0, cacheCreation: 0, output: 0, reasoningOutput: nil)),
+            .init(model: "free", aliases: [], effectiveFrom: "2026-01-01", currency: "USD",
+                  perMillion: .init(newInput: 0, cachedInput: 0, cacheCreation: 0, output: 0, reasoningOutput: nil)),
+        ])
+        func build(_ models: [String], unmodelled: Int = 0) -> APIReferenceCostSummary {
+            APIReferenceCostSummary(
+                samples: models.map { .init(model: $0, tokens: ModelTokenTally(input: 1_000_000).breakdown) },
+                estimator: estimator, referenceDate: date, unmodelledTokens: unmodelled
+            )
+        }
+
+        XCTAssertEqual(build(["paid"]).formattedPricedTotal(), "$2.00")
+        XCTAssertEqual(build(["free"]).formattedPricedTotal(), "$0.00")
+        XCTAssertEqual(build(["paid", "unknown"]).formattedPricedTotal(), "至少 $2.00")
+        XCTAssertEqual(build(["paid"], unmodelled: 500).formattedPricedTotal(), "至少 $2.00")
+        XCTAssertEqual(build(["free", "unknown"]).formattedPricedTotal(), "至少 $0.00")
+        XCTAssertEqual(build(["unknown"]).formattedPricedTotal(), "暂无参考价")
+        XCTAssertEqual(build(["unknown"]).formattedPricedTotal(unpriced: "—"), "—")
     }
 }

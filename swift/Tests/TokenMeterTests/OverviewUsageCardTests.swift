@@ -63,4 +63,30 @@ final class OverviewUsageCardTests: XCTestCase {
         XCTAssertEqual(result.days, 1)
         XCTAssertEqual(result.average, 10_000)
     }
+
+    func testReferenceAmountTextSeparatesUnknownUnconvertiblePartialKnownZeroAndEmpty() {
+        let estimator = APICostEstimator(snapshots: [
+            .init(model: "paid", aliases: [], effectiveFrom: "2026-01-01", currency: "USD",
+                  perMillion: .init(newInput: 1, cachedInput: 0, cacheCreation: 0, output: 0, reasoningOutput: nil)),
+            .init(model: "free", aliases: [], effectiveFrom: "2026-01-01", currency: "USD",
+                  perMillion: .init(newInput: 0, cachedInput: 0, cacheCreation: 0, output: 0, reasoningOutput: nil)),
+            .init(model: "eur", aliases: [], effectiveFrom: "2026-01-01", currency: "EUR",
+                  perMillion: .init(newInput: 1, cachedInput: 0, cacheCreation: 0, output: 0, reasoningOutput: nil)),
+        ])
+        func summary(_ models: [String]) -> APIReferenceCostSummary {
+            APIReferenceCostSummary(
+                samples: models.map {
+                    .init(model: $0, tokens: ModelTokenTally(input: 1_000_000).breakdown, usageDate: today)
+                },
+                estimator: estimator, referenceDate: today)
+        }
+
+        XCTAssertEqual(OverviewUsageCard.referenceAmountText(for: summary([])), "—")
+        XCTAssertEqual(OverviewUsageCard.referenceAmountText(for: summary(["unknown"])), "—")
+        // 缺汇率的币种 amounts 非空但 pricedTotal 为 nil，不能被显示成 $0.00
+        XCTAssertEqual(OverviewUsageCard.referenceAmountText(for: summary(["eur"])), "—")
+        XCTAssertEqual(OverviewUsageCard.referenceAmountText(for: summary(["paid", "unknown"])), "至少 $1.00")
+        XCTAssertEqual(OverviewUsageCard.referenceAmountText(for: summary(["paid"])), "$1.00")
+        XCTAssertEqual(OverviewUsageCard.referenceAmountText(for: summary(["free"])), "$0.00")
+    }
 }
