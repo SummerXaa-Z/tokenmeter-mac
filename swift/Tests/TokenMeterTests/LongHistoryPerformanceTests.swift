@@ -21,7 +21,7 @@ final class LongHistoryPerformanceTests: XCTestCase {
         let first = try XCTUnwrap(DateUtil.date(from: "2023-01-01"))
         let dayCount = (Calendar.current.dateComponents([.day], from: first, to: today).day ?? 0) + 1
         let sources = HistorySource.codingAgents
-        XCTAssertEqual(sources.count, 8)
+        XCTAssertEqual(sources.count, 9)
         let slotCount = dayCount * sources.count
         let modelEntryCount = 5_000
         let dailyStore = HistoryFileStore(fileURL: directory.appendingPathComponent("history.json"))

@@ -213,4 +213,47 @@ final class ActivityUITests: XCTestCase {
         XCTFail("UI interaction validation requires a Debug build")
 #endif
     }
+
+    func testAntigravityQuotaGroupsAndOrderStayInside420pt() {
+#if DEBUG
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-smoke-window", "--ui-smoke-scenario=antigravity-quota"]
+        app.launch()
+        app.activate()
+        defer { app.terminate() }
+
+        let window = app.windows.firstMatch
+        XCTAssertTrue(window.waitForExistence(timeout: 10), app.debugDescription)
+        let windowFrame = window.frame
+        XCTAssertEqual(windowFrame.width, 420, accuracy: 2)
+        let contentMinX = windowFrame.minX + 13
+        let contentMaxX = windowFrame.maxX - 13
+
+        let geminiGroup = window.staticTexts["Gemini Models"].firstMatch
+        let partnerGroup = window.staticTexts["Claude and GPT models"].firstMatch
+        XCTAssertTrue(geminiGroup.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(partnerGroup.exists, app.debugDescription)
+        XCTAssertTrue(window.staticTexts["84%"].exists, app.debugDescription)
+        XCTAssertTrue(window.staticTexts["72%"].exists, app.debugDescription)
+        XCTAssertTrue(window.staticTexts["100%"].exists, app.debugDescription)
+
+        // 校验短窗（5小时）排在周窗前，且全部可见文字不越出 420pt 页边距
+        let fiveHour = window.staticTexts["5小时"].firstMatch
+        let weekly = window.staticTexts["周"].firstMatch
+        XCTAssertTrue(fiveHour.exists && weekly.exists)
+        XCTAssertLessThan(fiveHour.frame.minY, weekly.frame.minY, "5小时窗口应排在周窗口之上")
+
+        let scroll = window.scrollViews.firstMatch
+        XCTAssertTrue(scroll.waitForExistence(timeout: 5))
+        for text in scroll.staticTexts.allElementsBoundByIndex {
+            let frame = text.frame
+            guard !frame.isEmpty, frame.minY >= windowFrame.minY, frame.maxY <= windowFrame.maxY else { continue }
+            XCTAssertGreaterThanOrEqual(frame.minX, contentMinX, "Antigravity 额度文本左越界: \(text.value ?? "") \(frame)")
+            XCTAssertLessThanOrEqual(frame.maxX, contentMaxX, "Antigravity 额度文本右越界: \(text.value ?? "") \(frame)")
+        }
+#else
+        XCTFail("UI interaction validation requires a Debug build")
+#endif
+    }
 }

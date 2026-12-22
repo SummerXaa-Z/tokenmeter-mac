@@ -29,6 +29,7 @@ enum SourceCatalog {
             case .kimi: return store.kimiMonitorEnabled
             case .opencode: return store.opencodeMonitorEnabled
             case .gemini: return store.geminiMonitorEnabled
+            case .antigravity: return store.antigravityMonitorEnabled
             case .copilot: return store.copilotMonitorEnabled
             case .qwen: return store.qwenMonitorEnabled
             case .cursor: return store.cursorMonitorEnabled
@@ -61,6 +62,10 @@ enum SourceCatalog {
               access: .localSessions, historyAuthority: .retainAbsent,
               capabilities: [.dailyUsage, .modelDetail, .hourlyUsage, .recentActivity],
               roots: { [GeminiUsage.sessionsRoot] }, isAvailable: { GeminiUsage.isAvailable }),
+        .init(source: .antigravity, provider: .antigravity, displayName: "Antigravity",
+              access: .localSessions, historyAuthority: .retainAbsent,
+              capabilities: [.dailyUsage, .modelDetail, .hourlyUsage, .recentActivity],
+              roots: { AntigravityUsage.defaultRoots }, isAvailable: { AntigravityUsage.isAvailable }),
         .init(source: .copilot, provider: .copilot, displayName: "GitHub Copilot",
               access: .localSessions, historyAuthority: .retainAbsent,
               capabilities: [.dailyUsage, .modelDetail, .skills],

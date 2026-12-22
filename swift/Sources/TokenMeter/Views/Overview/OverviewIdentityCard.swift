@@ -18,6 +18,7 @@ extension Provider {
         case .kimi: return "moon.stars"
         case .opencode: return "terminal.fill"
         case .gemini: return "sparkle.magnifyingglass"
+        case .antigravity: return "atom"
         case .copilot: return "chevron.left.forwardslash.chevron.right"
         case .qwen: return "q.circle"
         case .cursor: return "cursorarrow.rays"

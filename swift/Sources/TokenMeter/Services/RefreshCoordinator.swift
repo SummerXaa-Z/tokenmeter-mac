@@ -3,7 +3,7 @@ import Foundation
 enum RefreshOperation: Hashable {
     case usage(HistorySource)
     case deepseekBalance
-    case kimiQuota, zhipuQuota, arkPlanQuota
+    case kimiQuota, zhipuQuota, arkPlanQuota, antigravityQuota
 }
 
 enum RefreshScope {
@@ -36,7 +36,7 @@ struct RefreshPlan: Equatable {
         }
         var operations = usageSources.filter(enabledSources.contains).map(RefreshOperation.usage)
         if operations.contains(.usage(.deepseek)) { operations.insert(.deepseekBalance, at: 0) }
-        if includeSubscriptions { operations += [.kimiQuota, .zhipuQuota, .arkPlanQuota] }
+        if includeSubscriptions { operations += [.kimiQuota, .zhipuQuota, .arkPlanQuota, .antigravityQuota] }
         return RefreshPlan(operations: operations)
     }
 }

@@ -42,6 +42,14 @@ extension GeminiUsageResult {
         return todayHours.reduce(into: [:]) { $0[$1.hour, default: 0] += max($1.totalTokens, 0) }
     }
 }
+extension AntigravityUsageResult {
+    func day(on date: String) -> AntigravityDayUsage? { days.first { $0.date == date } }
+    func dailyTokens(on date: String) -> Int? { day(on: date)?.totalTokens }
+    func hourlyTokens(on date: String) -> [Int: Int]? {
+        guard days.last?.date == date else { return nil }
+        return todayHours.reduce(into: [:]) { $0[$1.hour, default: 0] += max($1.totalTokens, 0) }
+    }
+}
 extension CopilotUsageResult {
     func day(on date: String) -> CopilotDayUsage? { days.first { $0.date == date } }
     func dailyTokens(on date: String) -> Int? { day(on: date)?.totalTokens }

@@ -98,6 +98,19 @@ enum ProcessStatus {
         return Snapshot(running: count > 0, count: count)
     }
 
+    // Antigravity App（桌面端）与 agy CLI 均写入各自的 brain/transcript.jsonl，任一运行即视为运行中。
+    static func antigravity() -> Snapshot {
+        let cli = processPaths().filter {
+            ($0 as NSString).lastPathComponent == "agy"
+        }.count
+        let gui = NSWorkspace.shared.runningApplications.contains {
+            $0.localizedName?.localizedCaseInsensitiveContains("Antigravity") == true
+                || $0.bundleIdentifier?.lowercased().contains("antigravity") == true
+        }
+        let count = cli + (gui ? 1 : 0)
+        return Snapshot(running: count > 0, count: count)
+    }
+
     static func copilot() -> Snapshot {
         let count = processPaths().filter {
             ($0 as NSString).lastPathComponent == "copilot"

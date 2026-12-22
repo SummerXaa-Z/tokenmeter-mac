@@ -34,7 +34,7 @@ final class SourceCatalogTests: XCTestCase {
         XCTAssertFalse(SourceCatalog.descriptor(for: .qwen).capabilities.contains(.recentActivity))
         XCTAssertFalse(SourceCatalog.descriptor(for: .cursor).capabilities.contains(.recentActivity))
         XCTAssertFalse(SourceCatalog.descriptor(for: .deepseek).capabilities.contains(.recentActivity))
-        for source in [HistorySource.claude, .codex, .kimi, .opencode, .gemini] {
+        for source in [HistorySource.claude, .codex, .kimi, .opencode, .gemini, .antigravity] {
             XCTAssertTrue(SourceCatalog.descriptor(for: source).capabilities.contains(.recentActivity), source.rawValue)
             XCTAssertTrue(SourceCatalog.descriptor(for: source).capabilities.contains(.hourlyUsage), source.rawValue)
         }

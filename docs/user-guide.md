@@ -12,11 +12,11 @@
 
 ## 配置来源
 
-Claude Code、Codex、Kimi Code、OpenCode、Gemini CLI、GitHub Copilot CLI 与 Qwen Code 的用量来自本机记录。检测到可用路径后可以采集，对应来源在当前范围有用量时出现在首页；记录路径、指标与限制见 [来源覆盖](local-source-coverage.md)。
+Claude Code、Codex、Kimi Code、OpenCode、Gemini CLI、Antigravity、GitHub Copilot CLI 与 Qwen Code 的用量来自本机记录。检测到可用路径后可以采集，对应来源在当前范围有用量时出现在首页；记录路径、指标与限制见 [来源覆盖](local-source-coverage.md)。
 
 Cursor 通过本机 Cursor 登录态查询账户 Dashboard，不是纯离线扫描。Codex 实时额度默认关闭，显式启用后才读取本机认证并查询账户；本地会话中的额度快照与远程最新额度可能不同。
 
-Kimi 额度可用手填 Coding Key 查询官方接口；未手填时支持本机已运行的 CLI 服务。智谱 / GLM 额度需要在设置中启用并选择对应官方域名。方舟额度通过本机 `arkcli` 查询，受已安装工具和登录状态影响。
+Kimi 额度可用手填 Coding Key 查询官方接口；未手填时支持本机已运行的 CLI 服务。智谱 / GLM 额度需要在设置中启用并选择对应官方域名。方舟额度通过本机 `arkcli` 查询，Antigravity 订阅额度通过本机官方 `agy usage --json` 查询，均受已安装工具和登录状态影响。
 
 DeepSeek API Key 用于查询余额，用量统计需要单独的平台登录 Token。在设置中选择「网页登录自动同步」并完成官方平台登录，应用验证可用后保存；自动同步失败可按设置页提示手动配置用量 Token，过期后需重新同步。
 
@@ -34,7 +34,7 @@ DeepSeek API Key 用于查询余额，用量统计需要单独的平台登录 To
 
 模型榜的排序、数值、占比和条形图使用同一选定指标，并支持按来源筛选（占比、排序与 CSV 导出同步更新）。Skills 的来源筛选同时影响榜单、趋势、详情与导出；同名模型在不同来源下仍保留来源信息。
 
-总览的「近期请求与事件明细」折叠区展示近 7 天本地扫描窗内、每源最多 200 条逐请求或事件增量记录，支持按来源、上游供应商（仅 OpenCode 显式记录）和模型级联筛选、点击单行下钻对应模型详情并导出 CSV；上述 5 个支持逐条明细的来源页（Claude Code、Codex、Kimi Code、OpenCode、Gemini CLI）底部也提供同口径的单来源折叠明细区。200 条上限仅影响明细样本列表，不影响总览、来源页或小时图的完整聚合；若当前范围内触发截断或选择 30D/全部，卡片与导出的 CSV 会明确标注样本覆盖范围而非完整期间总量。它只来自本地会话日志，不含代理延迟或 HTTP 状态码，也不等同于平台账单；仅提供汇总数据的来源（Copilot、Qwen Code、Cursor、DeepSeek）不进入明细。OpenCode 与 Gemini CLI 来源页同样提供今日分时柱图与逐时 CSV 导出。
+总览的「近期请求与事件明细」折叠区展示近 7 天本地扫描窗内、每源最多 200 条逐请求或事件增量记录，支持按来源、上游供应商（仅 OpenCode 显式记录）和模型级联筛选、点击单行下钻对应模型详情并导出 CSV；上述 6 个支持逐条明细的来源页（Claude Code、Codex、Kimi Code、OpenCode、Gemini CLI、Antigravity）底部也提供同口径的单来源折叠明细区。200 条上限仅影响明细样本列表，不影响总览、来源页或小时图的完整聚合；若当前范围内触发截断或选择 30D/全部，卡片与导出的 CSV 会明确标注样本覆盖范围而非完整期间总量。它只来自本地会话日志，不含代理延迟或 HTTP 状态码，也不等同于平台账单；仅提供汇总数据的来源（Copilot、Qwen Code、Cursor、DeepSeek）不进入明细。OpenCode 与 Gemini CLI 来源页同样提供今日分时柱图与逐时 CSV 导出。
 
 API 等价费用按内置模型价格快照估算，以美元为参考；未收录模型显示缺价与覆盖范围，不能把缺价解释为免费。订阅费用与回本比较也依赖手填月费和已计价用量，不能代替实际扣费。
 

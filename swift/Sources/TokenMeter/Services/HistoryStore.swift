@@ -13,7 +13,7 @@ import Foundation
 // 成本口径：仅 DeepSeek 的 days 带 cost；Claude/Codex 本地无单价，cost 存 nil。
 
 enum HistorySource: String, CaseIterable, Codable {
-    case deepseek, claude, codex, kimi, opencode, gemini, copilot, qwen, cursor
+    case deepseek, claude, codex, kimi, opencode, gemini, antigravity, copilot, qwen, cursor
 
     // DeepSeek is an independent API/platform account, not a Coding Agent.
     // Keep the source in history for balance/cost views while excluding it from

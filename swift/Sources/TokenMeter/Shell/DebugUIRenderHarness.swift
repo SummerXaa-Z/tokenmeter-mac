@@ -34,6 +34,10 @@ enum DebugUIRenderHarness {
                 .environmentObject(reader))
         case "source-period-pickers":
             return AnyView(sourcePeriodPickersSmokeFixture())
+        case "antigravity-quota":
+            return AnyView(antigravityQuotaFixture()
+                .environment(\.usageNow, PreviewData.renderNow)
+                .environmentObject(reader))
         default: return AnyView(RootView())
         }
     }
@@ -1336,6 +1340,133 @@ enum DebugUIRenderHarness {
             .environmentObject(reader)
     }
 
+    private static func antigravityHoursFixture() -> some View {
+        let now = PreviewData.renderNow
+        let today = DateUtil.key(now)
+        let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: now).map(DateUtil.key) ?? today
+        let hours = (0..<24).map { hour -> AntigravityHourUsage in
+            let tokens: Int
+            switch hour {
+            case 9: tokens = 140_000
+            case 10: tokens = 380_000
+            case 11: tokens = 220_000
+            default: tokens = 0
+            }
+            return AntigravityHourUsage(hour: hour, totalTokens: tokens)
+        }
+        let batch = LocalUsageActivity.boundedBatch([
+            .init(id: "", source: .antigravity, granularity: .request,
+                  timestamp: now.addingTimeInterval(-600), usageDate: today,
+                  model: "gemini-4-neon-xhigh", upstreamProvider: nil,
+                  tally: .init(input: 45_000, cached: 310_000, output: 12_000),
+                  nativeEstimatedCostUSD: nil),
+            .init(id: "", source: .antigravity, granularity: .request,
+                  timestamp: now.addingTimeInterval(-1_800), usageDate: today,
+                  model: "compaction", upstreamProvider: nil,
+                  tally: .init(input: 3_500, cached: 250_000, output: 5_200),
+                  nativeEstimatedCostUSD: nil),
+        ])
+        let result = AntigravityUsageResult(
+            days: [
+                .init(date: yesterday, inputTokens: 90_000, cachedInputTokens: 210_000,
+                      outputTokens: 18_000, messageCount: 4, sessionCount: 1),
+                .init(date: today, inputTokens: 145_000, cachedInputTokens: 560_000,
+                      outputTokens: 35_000, messageCount: 6, sessionCount: 2),
+            ],
+            models: [
+                .init(model: "gemini-4-neon-xhigh", inputTokens: 231_500, cachedInputTokens: 520_000,
+                      outputTokens: 47_800, messageCount: 9),
+                .init(model: "compaction", inputTokens: 3_500, cachedInputTokens: 250_000,
+                      outputTokens: 5_200, messageCount: 1),
+            ],
+            todayHours: hours,
+            dayModels: [
+                today: [
+                    "gemini-4-neon-xhigh": .init(input: 141_500, cached: 310_000, output: 29_800),
+                    "compaction": .init(input: 3_500, cached: 250_000, output: 5_200),
+                ],
+            ],
+            recentEvents: batch.items,
+            recentEventsTotalCount: batch.totalCount
+        )
+        let isolated = AppState()
+        isolated.antigravityEnabled = true
+        isolated.antigravity.result = result
+        let history = HistorySnapshotReader.Snapshot(
+            daily: result.days.map { .init(date: $0.date, bySource: [.antigravity: $0.totalTokens], cost: 0) },
+            models: result.dayModels.keys.sorted().map { date in
+                ModelUsageDay(date: date, bySource: [
+                    .antigravity: .init(models: result.dayModels[date] ?? [:], sessions: 2),
+                ])
+            }
+        )
+        let reader = HistorySnapshotReader(initial: history, read: { history })
+        return AntigravityView(onBack: {}, onSettings: {})
+            .environmentObject(isolated)
+            .environmentObject(reader)
+    }
+
+    private static func antigravityQuotaFixture() -> some View {
+        let now = PreviewData.renderNow
+        let iso = ISO8601DateFormatter()
+        let quota = AntigravityQuotaSnapshot(
+            description: "Account quota summary",
+            groups: [
+                .init(
+                    name: "Gemini Models",
+                    description: "Gemini 4 models",
+                    buckets: [
+                        .init(
+                            id: "gemini-weekly",
+                            name: "Weekly Limit Remaining",
+                            window: "weekly",
+                            remainingFraction: 0.72,
+                            resetTime: iso.string(from: now.addingTimeInterval(5 * 86_400))
+                        ),
+                        .init(
+                            id: "gemini-5h",
+                            name: "Five Hour Limit Remaining",
+                            window: "5h",
+                            remainingFraction: 0.84,
+                            resetTime: iso.string(from: now.addingTimeInterval(3 * 3_600))
+                        ),
+                    ]
+                ),
+                .init(
+                    name: "Claude and GPT models",
+                    description: "Third-party models",
+                    buckets: [
+                        .init(
+                            id: "3p-weekly",
+                            name: "Weekly Limit Remaining",
+                            window: "weekly",
+                            remainingFraction: 1.0,
+                            resetTime: nil
+                        ),
+                        .init(
+                            id: "3p-5h",
+                            name: "Five Hour Limit Remaining",
+                            window: "5h",
+                            remainingFraction: 1.0,
+                            resetTime: nil
+                        ),
+                    ]
+                ),
+            ],
+            fetchedAt: now
+        )
+        let snapshot = SubscriptionQuotaSnapshot(antigravity: quota, now: now)
+        let statuses: [SubscriptionQuotaSourceStatus] = [
+            .init(source: .antigravity, title: "Antigravity", loading: false, message: "", failed: false),
+        ]
+        return ScrollView {
+            VStack(spacing: 12) {
+                OverviewSubscriptionQuotaCard(snapshot: snapshot, statuses: statuses)
+            }
+            .padding(14)
+        }
+    }
+
     // 用法：TokenMeter --ui-render=<dir>。为每个页面在亮/暗两种外观下
     // 生成 <page>-<appearance>.png 后退出。窗口放在屏幕外，用户无感。
     static func render(appState: AppState, outputPath: String) {
@@ -1539,6 +1670,10 @@ enum DebugUIRenderHarness {
                 Self.openCodeHoursFixture(), height: 1320)),
             ("gemini-hours-fixture", hosting(
                 Self.geminiHoursFixture(), height: 1240)),
+            ("antigravity-hours-fixture", hosting(
+                Self.antigravityHoursFixture(), height: 1240)),
+            ("antigravity-quota-fixture", hosting(
+                Self.antigravityQuotaFixture(), height: 520)),
         ]
 
         let expectedSizes = pages.map { $0.view.bounds.size }

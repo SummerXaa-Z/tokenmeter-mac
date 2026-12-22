@@ -11,6 +11,7 @@
 | Kimi Code | `~/.kimi-code/sessions/` 或桌面 runtime 的 `sessions/` 下 `agents/*/wire.jsonl` | 桌面根目录为 `~/Library/Application Support/kimi-desktop/daimon-share/daimon/runtime/kimi-code/home/`；请求增量与消息完成用量需去重；支持今日分时与有界近期请求明细（无上游供应商字段） |
 | OpenCode | `~/.local/share/opencode/opencode.db` | 只读 SQLite，包含 WAL 中可见提交；统计 assistant 消息 Token；支持今日分时与有界近期消息明细，并保留 SQLite 显式记录的上游 `providerID`；缺失原生 `cost` 保留未知，不当零 |
 | Gemini CLI | `~/.gemini/tmp/<project>/chats/` | 支持 JSONL 与旧 JSON 会话格式；支持今日分时与有界近期消息明细（无上游供应商字段）；旧 JSON 超过 32 MB 或整文件损坏会报错并保留已有快照，不作为确认零消费 |
+| Antigravity | `~/.gemini/antigravity/brain/<id>/.system_generated/logs/transcript.jsonl` 与 `~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript.jsonl` | 只解码步序号、类型、状态、模型、时间与 `input_tokens` / `cache_read_tokens` / `output_tokens` 白名单字段，不读取正文、思考或工具参数；按 `(conversation_id, step_index)` 跨目录去重，忽略 `RUNNING` 未完成步，`CHECKPOINT` 压缩步无模型名归为 `compaction` 不猜测；支持今日分时与有界近期明细（无缓存写入/推理单列或上游供应商字段）；自有模型暂无公开 API 单价时保持缺价不当零 |
 | GitHub Copilot CLI | `~/.copilot/session-state/<session>/events.jsonl` | 以 session.shutdown 完结指标为准，处理 rewind 分支；进行中或没有完结指标的会话不等于零消费；无逐小时或逐请求明细 |
 | Qwen Code | `~/.qwen/usage_record.jsonl` | 旧版累计摘要保留最后一条有效记录；Qwen Code 0.28.6 起合并续跑的独立摘要，每条按结束时间归日与小时，同一项目中的同一会话每天只计一次。文件为空可确认无用量，只有无法识别的记录则保留上次成功数据。不扫描原始对话、不推断缓存创建量，无逐请求明细 |
 
@@ -28,6 +29,7 @@ Qwen Code 0.x 缺少摘要时，可结束终端会话后刷新；读取的是持
 | Kimi 额度 | `api.kimi.com/coding/v1/usages`，或本机 `127.0.0.1` CLI 服务 | 手填 Coding Key 查询官方；无 Key 时可用已运行本机服务，额度不与本地 Token 直接等价 |
 | 智谱 / GLM | 所选 `open.bigmodel.cn` 或 `api.z.ai` | 设置中启用并配置 Key；两个平台的域名与账户需匹配 |
 | 方舟额度 | 本机 `arkcli` 的套餐查询 | 需要相应工具和登录状态；不是本地会话 Token 解析器 |
+| Antigravity 额度 | 本机官方 `agy usage --json` | 只调用已安装并登录的 `agy` CLI，不读取认证文件或探测未公开本地服务；按模型分组展示 5h / 周剩余与重置时间；Workspace 共享额度/按量付费无消费级 5h/周倒计时，自备 Gemini API Key 不可用 |
 
 DeepSeek 数值无效或合计超出范围时，用量刷新报错并保留上次成功数据，不将异常值当作零。
 
@@ -38,7 +40,7 @@ DeepSeek 数值无效或合计超出范围时，用量刷新报错并保留上�
 - Token 是工具原始记录的统计，不是跨平台统一计费单位；工具遗漏的调用或未写入的记录无法凭空补齐。
 - 跨文件去重依赖工具提供的稳定标识。没有请求/会话标识的旧记录保守按文件区分；Codex 无显式 fork 关系时不按文本相似度或相同 Token 数猜测亲缘。子代理和独立会话即使用相同模型、相同数值也不会因此合并。
 - 7D、30D、全部和历史图表依赖本地记录与聚合留存。读取失败、来源不可用、尚未加载和确认无数据是不同状态。
-- 近期请求/事件明细来自内存实时扫描（每源最多保留最近 200 条非零记录，不落盘），且仅覆盖确有逐条时间戳的来源（Claude、Codex、Kimi Code、OpenCode、Gemini CLI）。该 200 条上限只作用于明细样本，不影响总览、来源页或小时图的全量聚合；若当前范围内存在被截断的更早记录，或所选范围超出近 7 天实时扫描窗（30D / 全部），界面与 CSV 都会显式标注已保留样本范围（如 `200/245`）而非呈现为完整期间总量。TokenMeter 不是 HTTP 代理，不提供延迟、首字耗时或 HTTP 状态码；上游供应商仅展示 OpenCode SQLite 显式记录的 `providerID`，不从模型名猜测。
+- 近期请求/事件明细来自内存实时扫描（每源最多保留最近 200 条非零记录，不落盘），且仅覆盖确有逐条时间戳的来源（Claude、Codex、Kimi Code、OpenCode、Gemini CLI、Antigravity）。该 200 条上限只作用于明细样本，不影响总览、来源页或小时图的全量聚合；若当前范围内存在被截断的更早记录，或所选范围超出近 7 天实时扫描窗（30D / 全部），界面与 CSV 都会显式标注已保留样本范围（如 `200/245`）而非呈现为完整期间总量。TokenMeter 不是 HTTP 代理，不提供延迟、首字耗时或 HTTP 状态码；上游供应商仅展示 OpenCode SQLite 显式记录的 `providerID`，不从模型名猜测。
 - API 等价使用内置价格快照与已收录别名，缺价或缺汇率会降低覆盖率，绝不当作零成本；会话日志估算与 DeepSeek/Cursor 平台实际费用、订阅月费分开口径。
 - 新来源应有可核对的结构化用量字段、明确时间/去重规则、只读边界及脱敏 fixture。不能只凭工具名称或截图声称支持；没有这些证据的来源暂不纳入采集。
 

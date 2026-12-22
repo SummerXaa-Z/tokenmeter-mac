@@ -72,6 +72,9 @@ struct RootView: View {
                         case .gemini:
                             GeminiView(onBack: back, onSettings: { push(.settings) })
                                 .transition(.opacity)
+                        case .antigravity:
+                            AntigravityView(onBack: back, onSettings: { push(.settings) })
+                                .transition(.opacity)
                         case .copilot:
                             CopilotView(onBack: back, onSettings: { push(.settings) })
                                 .transition(.opacity)

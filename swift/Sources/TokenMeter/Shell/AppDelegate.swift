@@ -179,7 +179,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             codex: codexOn ? appState.codexRateLimits : nil,
             kimi: appState.kimiQuota.result,
             ark: appState.arkPlanQuota.result,
-            zhipu: appState.zhipuQuota.result
+            zhipu: appState.zhipuQuota.result,
+            antigravity: appState.antigravityQuota.result
         )
         let items = config.quotaPaceAlertEnabled ? QuotaPaceAlert.items(snapshot) : []
         paceAlertedWindows.formIntersection(items.map(\.key))
@@ -291,6 +292,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let worst = SubscriptionQuotaAlert.arkWorstRemainingPercent(arkResult, now: now)
             evaluateAlert(key: "ark.quota.low", crossed: SubscriptionQuotaAlert.shouldNotify(remainingPercent: worst),
                           title: "火山方舟额度告急",
+                          body: "订阅额度仅剩 \(worst.map { Int($0).description } ?? "0")%，留意用量")
+        }
+        if let agyResult = appState.antigravityQuota.result {
+            let worst = SubscriptionQuotaAlert.antigravityWorstRemainingPercent(agyResult, now: now)
+            evaluateAlert(key: "antigravity.quota.low", crossed: SubscriptionQuotaAlert.shouldNotify(remainingPercent: worst),
+                          title: "Antigravity 额度告急",
                           body: "订阅额度仅剩 \(worst.map { Int($0).description } ?? "0")%，留意用量")
         }
     }
@@ -473,6 +480,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         self.appState.opencode.result?.dailyTokens(on: todayKey))
                 collect(self.appState.geminiEnabled && GeminiUsage.isAvailable, .gemini, self.appState.gemini.loadedAt,
                         self.appState.gemini.result?.dailyTokens(on: todayKey))
+                collect(self.appState.antigravityEnabled && AntigravityUsage.isAvailable, .antigravity,
+                        self.appState.antigravity.loadedAt,
+                        self.appState.antigravity.result?.dailyTokens(on: todayKey))
                 collect(self.appState.copilotEnabled && CopilotUsage.isAvailable, .copilot, self.appState.copilot.loadedAt,
                         self.appState.copilot.result?.dailyTokens(on: todayKey))
                 collect(self.appState.qwenEnabled && QwenCodeUsage.isAvailable, .qwen, self.appState.qwen.loadedAt,
@@ -493,7 +503,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 .flatMap { SubscriptionQuotaAlert.zhipuWorstRemainingPercent($0, now: now) }
             let arkWorst = self.appState.arkPlanQuota.result
                 .flatMap { SubscriptionQuotaAlert.arkWorstRemainingPercent($0, now: now) }
-            for worst in [kimiWorst, zhipuWorst, arkWorst].compactMap({ $0 }) {
+            let antigravityWorst = self.appState.antigravityQuota.result
+                .flatMap { SubscriptionQuotaAlert.antigravityWorstRemainingPercent($0, now: now) }
+            for worst in [kimiWorst, zhipuWorst, arkWorst, antigravityWorst].compactMap({ $0 }) {
                 if SubscriptionQuotaAlert.isCritical(worst) { level = max(level, .critical) }
                 else if SubscriptionQuotaAlert.isWarn(worst) { level = max(level, .warn) }
             }

@@ -39,7 +39,8 @@ struct OverviewTrendCard: View {
         "Claude": Theme.claude,
         "Codex": Theme.codex, "Kimi Code": Theme.kimi,
         "OpenCode": Theme.opencode,
-        "Gemini": Theme.gemini, "Copilot": Theme.copilot,
+        "Gemini": Theme.gemini, "Antigravity": Theme.antigravity,
+        "Copilot": Theme.copilot,
         "Cursor": Theme.cursor,
         "Qwen": Theme.qwen,
     ]
@@ -359,6 +360,7 @@ extension HistorySource {
         case .kimi: return Theme.kimi
         case .opencode: return Theme.opencode
         case .gemini: return Theme.gemini
+        case .antigravity: return Theme.antigravity
         case .copilot: return Theme.copilot
         case .qwen: return Theme.qwen
         case .cursor: return Theme.cursor

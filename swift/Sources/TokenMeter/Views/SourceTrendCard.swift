@@ -168,6 +168,7 @@ struct SourceTrendCard: View {
         case .kimi: return state.kimi.result?.hourlyTokens(on: date)
         case .opencode: return state.opencode.result?.hourlyTokens(on: date)
         case .gemini: return state.gemini.result?.hourlyTokens(on: date)
+        case .antigravity: return state.antigravity.result?.hourlyTokens(on: date)
         case .qwen: return state.qwen.result?.hourlyTokens(on: date)
         case .copilot, .cursor, .deepseek: return nil
         }
@@ -236,6 +237,11 @@ struct SourceTrendCard: View {
             return [
                 "缓存读取": Theme.hit, "新输入": Theme.input,
                 "输出": Theme.response, "推理": Theme.miss, "未归因": .secondary,
+            ]
+        case .antigravity:
+            return [
+                "缓存读取": Theme.hit, "新输入": Theme.input,
+                "输出": Theme.response, "未归因": .secondary,
             ]
         case .claude, .kimi, .opencode, .copilot:
             return [
@@ -306,6 +312,12 @@ struct SourceTrendCard: View {
                 ("新输入", tally.input, Theme.input),
                 ("输出", tally.output, Theme.response),
                 ("推理", tally.reasoning, Theme.miss),
+            ]
+        case .antigravity:
+            return [
+                ("缓存读取", tally.cached, Theme.hit),
+                ("新输入", tally.input, Theme.input),
+                ("输出", tally.output + tally.reasoning, Theme.response),
             ]
         case .claude, .kimi, .opencode, .copilot:
             return [

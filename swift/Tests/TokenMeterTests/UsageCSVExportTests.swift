@@ -19,7 +19,7 @@ final class UsageCSVExportTests: XCTestCase {
     func testHeaderListsCodingSourcesThenPlatformColumns() {
         let rows = parseRows(UsageCSVExport.makeCSV([]))
         XCTAssertEqual(rows, [[
-            "日期", "Claude", "Codex", "Kimi", "OpenCode", "Gemini",
+            "日期", "Claude", "Codex", "Kimi", "OpenCode", "Gemini", "Antigravity",
             "Copilot", "Qwen Code", "Cursor", "Coding 合计",
             "DeepSeek 平台", "平台费用(USD)", "API 等价(USD)",
         ]])
@@ -36,27 +36,28 @@ final class UsageCSVExportTests: XCTestCase {
         XCTAssertEqual(rows[1][0], "2026-09-24")
         XCTAssertEqual(rows[1][1], "0")          // Claude
         XCTAssertEqual(rows[1][2], "7")          // Codex
-        XCTAssertEqual(rows[1][7], "3")          // Qwen Code 列
-        XCTAssertEqual(rows[1][8], "0")          // Cursor 列
-        XCTAssertEqual(rows[1][9], "10")         // Coding 合计 = 7 + 3
-        XCTAssertEqual(rows[1][11], "0.00")      // 平台费用
+        XCTAssertEqual(rows[1][6], "0")          // Antigravity 列
+        XCTAssertEqual(rows[1][8], "3")          // Qwen Code 列
+        XCTAssertEqual(rows[1][9], "0")          // Cursor 列
+        XCTAssertEqual(rows[1][10], "10")        // Coding 合计 = 7 + 3
+        XCTAssertEqual(rows[1][12], "0.00")      // 平台费用
 
         XCTAssertEqual(rows[2][0], "2026-09-25")
         XCTAssertEqual(rows[2][1], "100")
         // 平台 Token 不进 Coding 合计
-        XCTAssertEqual(rows[2][9], "100")
-        XCTAssertEqual(rows[2][10], "40")
-        XCTAssertEqual(rows[2][11], "1.50")
+        XCTAssertEqual(rows[2][10], "100")
+        XCTAssertEqual(rows[2][11], "40")
+        XCTAssertEqual(rows[2][12], "1.50")
 
         // 汇总行与表头同列对齐:逐来源求和
         XCTAssertEqual(rows[3][0], "汇总")
         XCTAssertEqual(rows[3][1], "100")
         XCTAssertEqual(rows[3][2], "7")
-        XCTAssertEqual(rows[3][7], "3")
-        XCTAssertEqual(rows[3][9], "110")
-        XCTAssertEqual(rows[3][10], "40")
-        XCTAssertEqual(rows[3][11], "1.50")
-        XCTAssertEqual(rows[3][12], "")     // 无金额明细不冒充零费用
+        XCTAssertEqual(rows[3][8], "3")
+        XCTAssertEqual(rows[3][10], "110")
+        XCTAssertEqual(rows[3][11], "40")
+        XCTAssertEqual(rows[3][12], "1.50")
+        XCTAssertEqual(rows[3][13], "")     // 无金额明细不冒充零费用
     }
 
     func testAPIValueColumnFillsOnlyDaysWithPricedModelDetail() {
@@ -76,10 +77,10 @@ final class UsageCSVExportTests: XCTestCase {
             day("2026-09-24", bySource: [.codex: 1]),
             day("2026-09-25", bySource: [.qwen: 5]),
         ], apiValueByDate: values))
-        XCTAssertEqual(rows.map(\.count), [13, 13, 13, 13])   // 含末尾汇总行
-        XCTAssertEqual(rows[1][12], "19.00")
-        XCTAssertEqual(rows[2][12], "")          // 全部缺价：留空而不是 0
-        XCTAssertEqual(rows[3][12], "19.00")     // 汇总行的 API 等价合计
+        XCTAssertEqual(rows.map(\.count), [14, 14, 14, 14])   // 含末尾汇总行
+        XCTAssertEqual(rows[1][13], "19.00")
+        XCTAssertEqual(rows[2][13], "")          // 全部缺价：留空而不是 0
+        XCTAssertEqual(rows[3][13], "19.00")     // 汇总行的 API 等价合计
     }
 
     // MARK: - 订阅回本行
@@ -202,7 +203,7 @@ final class UsageCSVExportTests: XCTestCase {
         // 汇总只算范围内:Kimi 200+300,API 等价 2.44+4.00
         XCTAssertEqual(rows[3][0], "汇总")
         XCTAssertEqual(rows[3][3], "500")
-        XCTAssertEqual(rows[3][12], "6.44")
+        XCTAssertEqual(rows[3][13], "6.44")
         // 覆盖率同样只算范围内(09-18 的明细不计入)
         XCTAssertEqual(rows[4][0], "价格覆盖率")
         XCTAssertTrue(rows[4].joined(separator: ",").contains("覆盖率 100.0%"))
@@ -271,7 +272,7 @@ final class UsageCSVExportTests: XCTestCase {
         XCTAssertFalse(rows.contains { $0.first == "2026-09-21" })
         XCTAssertEqual(rows[4][0], "汇总")
         XCTAssertEqual(rows[4][3], "350")          // 100+50+200
-        XCTAssertEqual(rows[4][12], "2.44")
+        XCTAssertEqual(rows[4][13], "2.44")
         let text = try XCTUnwrap(
             rows.first { $0.first == "订阅回本" }?.joined(separator: ","))
         XCTAssertTrue(text.contains("折算天数 5"), text)            // 09-16..09-20

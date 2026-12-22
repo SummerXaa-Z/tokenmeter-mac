@@ -83,6 +83,7 @@ struct OverviewSnapshot: Equatable {
         kimi: KimiUsageResult? = nil,
         openCode: OpenCodeUsageResult?,
         gemini: GeminiUsageResult?,
+        antigravity: AntigravityUsageResult? = nil,
         copilot: CopilotUsageResult?,
         qwen: QwenCodeUsageResult? = nil,
         cursor: CursorUsageResult?,
@@ -120,7 +121,7 @@ struct OverviewSnapshot: Equatable {
         let liveHistory = LiveUsageHistory(
             daily: streakHistory + history, models: modelHistory,
             claude: claude, codex: codex, kimi: kimi, openCode: openCode,
-            gemini: gemini, copilot: copilot, qwen: qwen, cursor: cursor,
+            gemini: gemini, antigravity: antigravity, copilot: copilot, qwen: qwen, cursor: cursor,
             todayKey: todayKey)
         mergedHistory = liveHistory.daily
         mergedModelHistory = liveHistory.models
@@ -327,6 +328,7 @@ struct OverviewSnapshot: Equatable {
                 kimi: kimi,
                 openCode: openCode,
                 gemini: gemini,
+                antigravity: antigravity,
                 qwen: qwen,
                 todayKey: todayKey
             )
@@ -449,6 +451,7 @@ struct OverviewSnapshot: Equatable {
         kimi: KimiUsageResult?,
         openCode: OpenCodeUsageResult?,
         gemini: GeminiUsageResult?,
+        antigravity: AntigravityUsageResult?,
         qwen: QwenCodeUsageResult?,
         todayKey: String
     ) -> [HistorySource: [Int: Int]] {
@@ -467,6 +470,9 @@ struct OverviewSnapshot: Equatable {
         }
         if selection.contains(.gemini), let gemini {
             result[.gemini] = gemini.hourlyTokens(on: todayKey)
+        }
+        if selection.contains(.antigravity), let antigravity {
+            result[.antigravity] = antigravity.hourlyTokens(on: todayKey)
         }
         if selection.contains(.qwen), let qwen {
             result[.qwen] = qwen.hourlyTokens(on: todayKey)

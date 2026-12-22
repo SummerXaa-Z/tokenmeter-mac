@@ -5,6 +5,7 @@ enum SubscriptionQuotaSource: String, Equatable {
     case kimiCode
     case ark
     case zhipu
+    case antigravity
 }
 
 struct SubscriptionQuotaPeriod: Equatable, Identifiable {
@@ -66,6 +67,7 @@ struct SubscriptionQuotaSnapshot: Equatable {
         kimi: KimiQuotaResult? = nil,
         ark: ArkPlanQuotaSnapshot? = nil,
         zhipu: ZhipuQuotaResult? = nil,
+        antigravity: AntigravityQuotaSnapshot? = nil,
         kimiObservedAt: Date? = nil,
         zhipuObservedAt: Date? = nil,
         now: Date = Date()
@@ -83,6 +85,7 @@ struct SubscriptionQuotaSnapshot: Equatable {
             group.observedAt = zhipuObservedAt
             result.append(group)
         }
+        result.append(contentsOf: Self.antigravityGroups(antigravity))
         groups = result.map { $0.evaluated(at: now) }
         evaluatedAt = now
     }
@@ -333,6 +336,89 @@ struct SubscriptionQuotaSnapshot: Equatable {
               value >= Double(Int.min), value <= Double(Int.max)
         else { return nil }
         return Int(value.rounded())
+    }
+
+    private static func antigravityGroups(
+        _ snapshot: AntigravityQuotaSnapshot?
+    ) -> [SubscriptionQuotaGroup] {
+        guard let snapshot else { return [] }
+        guard !snapshot.groups.isEmpty else {
+            return [SubscriptionQuotaGroup(
+                id: "antigravity:summary",
+                source: .antigravity,
+                title: "Antigravity",
+                subtitle: "SHARED / PAYG",
+                periods: [],
+                extraUsage: nil,
+                observedAt: snapshot.fetchedAt
+            )]
+        }
+        return snapshot.groups.enumerated().map { groupIndex, group in
+            var occurrences: [String: Int] = [:]
+            let sortedBuckets = group.buckets.sorted(by: antigravityBucketOrder)
+            let periods = sortedBuckets.map { bucket -> SubscriptionQuotaPeriod in
+                let windowKey = (bucket.window ?? bucket.id).lowercased()
+                let occurrence = occurrences[windowKey, default: 0]
+                occurrences[windowKey] = occurrence + 1
+                let resetAt = parseISO8601(bucket.resetTime)
+                return SubscriptionQuotaPeriod(
+                    id: "antigravity:\(normalizedIDPart(group.name)):\(normalizedIDPart(bucket.id)):\(occurrence)",
+                    label: label(antigravityBucket: bucket),
+                    remainingPercent: clampPercent(bucket.remainingPercent),
+                    resetAt: resetAt,
+                    detail: nil,
+                    windowStart: antigravityWindowStart(bucket.window, resetAt: resetAt)
+                )
+            }
+            return SubscriptionQuotaGroup(
+                id: "antigravity:\(normalizedIDPart(group.name)):\(groupIndex)",
+                source: .antigravity,
+                title: "Antigravity",
+                subtitle: normalizedText(group.name),
+                periods: periods,
+                extraUsage: nil,
+                observedAt: snapshot.fetchedAt
+            )
+        }
+    }
+
+    private static func antigravityWindowStart(_ window: String?, resetAt: Date?) -> Date? {
+        guard let window = window?.lowercased() else { return nil }
+        switch window {
+        case "5h": return QuotaPace.windowStart(resetAt: resetAt, seconds: 5 * 3600)
+        case "weekly", "7d", "1w": return QuotaPace.windowStart(resetAt: resetAt, seconds: 7 * 86_400)
+        case "monthly", "30d": return QuotaPace.monthWindowStart(resetAt: resetAt)
+        default: return nil
+        }
+    }
+
+    private static func label(antigravityBucket bucket: AntigravityQuotaBucket) -> String {
+        switch bucket.window?.lowercased() {
+        case "5h": return "5小时"
+        case "weekly", "7d", "1w": return "周"
+        case "monthly", "30d": return "月"
+        case "daily", "1d", "24h": return "日"
+        default:
+            return normalizedText(bucket.window) ?? normalizedText(bucket.name) ?? "额度"
+        }
+    }
+
+    private static func antigravityBucketOrder(
+        _ lhs: AntigravityQuotaBucket, _ rhs: AntigravityQuotaBucket
+    ) -> Bool {
+        let left = antigravityWindowRank(lhs.window)
+        let right = antigravityWindowRank(rhs.window)
+        return left == right ? lhs.id < rhs.id : left < right
+    }
+
+    private static func antigravityWindowRank(_ window: String?) -> Int {
+        switch window?.lowercased() {
+        case "5h": return 0
+        case "daily", "1d", "24h": return 1
+        case "weekly", "7d", "1w": return 2
+        case "monthly", "30d": return 3
+        default: return 100
+        }
     }
 
     private static func arkTitle(_ product: String) -> String {

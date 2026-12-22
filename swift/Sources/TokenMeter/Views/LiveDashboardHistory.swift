@@ -8,7 +8,8 @@ extension HistorySnapshotReader {
             daily: snapshot.daily, models: snapshot.models,
             claude: state.claude.result, codex: state.codex.result,
             kimi: state.kimi.result, openCode: state.opencode.result,
-            gemini: state.gemini.result, copilot: state.copilot.result,
+            gemini: state.gemini.result, antigravity: state.antigravity.result,
+            copilot: state.copilot.result,
             qwen: state.qwen.result, cursor: state.cursor.result, todayKey: todayKey)
     }
 }

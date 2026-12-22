@@ -175,7 +175,7 @@ final class CollectionAcceptanceTests: XCTestCase {
         }
     }
 
-    private let newLocalSources: [HistorySource] = [.kimi, .opencode, .gemini, .copilot, .qwen]
+    private let newLocalSources: [HistorySource] = [.kimi, .opencode, .gemini, .antigravity, .copilot, .qwen]
     private let fixtureDate = "2026-09-28"
 
     @MainActor
@@ -210,6 +210,11 @@ final class CollectionAcceptanceTests: XCTestCase {
                 days: [.init(date: fixtureDate, inputTokens: tokens)], models: [],
                 todayHours: [.init(hour: 12, totalTokens: tokens)], dayModels: models),
                 requestRevision: requestRevision)
+        case .antigravity:
+            return state.acceptAntigravityCollection(.init(
+                days: [.init(date: fixtureDate, inputTokens: tokens)], models: [],
+                todayHours: [.init(hour: 12, totalTokens: tokens)], dayModels: models),
+                requestRevision: requestRevision)
         case .copilot:
             return state.acceptCopilotCollection(.init(
                 days: [.init(date: fixtureDate, inputTokens: tokens)], models: [], skills: [],
@@ -231,6 +236,7 @@ final class CollectionAcceptanceTests: XCTestCase {
         case .kimi: state.setKimiEnabled(enabled)
         case .opencode: state.setOpenCodeEnabled(enabled)
         case .gemini: state.setGeminiEnabled(enabled)
+        case .antigravity: state.setAntigravityEnabled(enabled)
         case .copilot: state.setCopilotEnabled(enabled)
         case .qwen: state.setQwenEnabled(enabled)
         case .deepseek, .cursor: break
@@ -245,6 +251,7 @@ final class CollectionAcceptanceTests: XCTestCase {
         case .kimi: return state.kimi.result?.weekTotal
         case .opencode: return state.opencode.result?.weekTotal
         case .gemini: return state.gemini.result?.weekTotal
+        case .antigravity: return state.antigravity.result?.weekTotal
         case .copilot: return state.copilot.result?.weekTotal
         case .qwen: return state.qwen.result?.weekTotal
         case .deepseek, .cursor: return nil
@@ -259,6 +266,7 @@ final class CollectionAcceptanceTests: XCTestCase {
         case .kimi: return state.kimi.error
         case .opencode: return state.opencode.error
         case .gemini: return state.gemini.error
+        case .antigravity: return state.antigravity.error
         case .copilot: return state.copilot.error
         case .qwen: return state.qwen.error
         case .deepseek, .cursor: return nil
@@ -273,6 +281,7 @@ final class CollectionAcceptanceTests: XCTestCase {
         case .kimi: return state.kimi.loadedAt
         case .opencode: return state.opencode.loadedAt
         case .gemini: return state.gemini.loadedAt
+        case .antigravity: return state.antigravity.loadedAt
         case .copilot: return state.copilot.loadedAt
         case .qwen: return state.qwen.loadedAt
         case .deepseek, .cursor: return nil

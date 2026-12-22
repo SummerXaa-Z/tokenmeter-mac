@@ -48,6 +48,7 @@ struct SourceTodayConfirmation: Equatable {
         case .kimi: return local(state.kimi, tokens: state.kimi.result?.dailyTokens(on: todayKey))
         case .opencode: return local(state.opencode, tokens: state.opencode.result?.dailyTokens(on: todayKey))
         case .gemini: return local(state.gemini, tokens: state.gemini.result?.dailyTokens(on: todayKey))
+        case .antigravity: return local(state.antigravity, tokens: state.antigravity.result?.dailyTokens(on: todayKey))
         case .copilot: return local(state.copilot, tokens: state.copilot.result?.dailyTokens(on: todayKey))
         case .qwen: return local(state.qwen, tokens: state.qwen.result?.dailyTokens(on: todayKey))
         case .cursor: return local(state.cursor, tokens: state.cursor.result?.dailyTokens(on: todayKey))

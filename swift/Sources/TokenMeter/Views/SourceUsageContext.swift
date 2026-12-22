@@ -29,6 +29,7 @@ extension AppState {
         case .kimi: return status(kimi)
         case .opencode: return status(opencode)
         case .gemini: return status(gemini)
+        case .antigravity: return status(antigravity)
         case .copilot: return status(copilot)
         case .qwen: return status(qwen)
         case .cursor: return status(cursor)
@@ -128,7 +129,8 @@ struct ScopedSourceUsageCard: View {
             history: historyReader.snapshot.daily, streakHistory: historyReader.snapshot.daily,
             deepSeek: nil, claude: state.claude.result, codex: state.codex.result,
             kimi: state.kimi.result, openCode: state.opencode.result,
-            gemini: state.gemini.result, copilot: state.copilot.result,
+            gemini: state.gemini.result, antigravity: state.antigravity.result,
+            copilot: state.copilot.result,
             qwen: state.qwen.result, cursor: state.cursor.result,
             modelHistory: historyReader.snapshot.models, todayKey: DateUtil.key(now))
     }

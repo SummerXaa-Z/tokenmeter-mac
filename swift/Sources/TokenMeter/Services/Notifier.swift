@@ -65,7 +65,8 @@ enum Notifier {
         if id.hasPrefix("quota.pace.") { return "quota.pace" }
         switch id {
         case "codex.quota.low", "claude.daily.over", "kimi.quota.low",
-             "deepseek.balance.low", "zhipu.quota.low", "ark.quota.low":
+             "deepseek.balance.low", "zhipu.quota.low", "ark.quota.low",
+             "antigravity.quota.low":
             return "quota.alert"
         default:
             return id
@@ -196,7 +197,7 @@ enum Notifier {
         case "claude.daily.over": return .source(.claude)
         case "kimi.quota.low": return .source(.kimi)
         case "deepseek.balance.low": return .source(.deepseek)
-        case "zhipu.quota.low", "ark.quota.low": return .dashboard
+        case "zhipu.quota.low", "ark.quota.low", "antigravity.quota.low": return .dashboard
         default:
             // 节奏预警 key 带窗口重置时刻（quota.pace.<period>@<reset>），前缀匹配
             return identifier.hasPrefix("quota.pace.") ? .dashboard : nil

@@ -12,7 +12,8 @@ struct LiveUsageHistory: Equatable {
         models persistedModels: [ModelUsageDay],
         claude: ClaudeUsageResult? = nil, codex: CodexUsageResult? = nil,
         kimi: KimiUsageResult? = nil, openCode: OpenCodeUsageResult? = nil,
-        gemini: GeminiUsageResult? = nil, copilot: CopilotUsageResult? = nil,
+        gemini: GeminiUsageResult? = nil, antigravity: AntigravityUsageResult? = nil,
+        copilot: CopilotUsageResult? = nil,
         qwen: QwenCodeUsageResult? = nil, cursor: CursorUsageResult? = nil,
         todayKey: String = DateUtil.today()
     ) {
@@ -69,6 +70,10 @@ struct LiveUsageHistory: Equatable {
         if let gemini {
             apply(.gemini, totals: gemini.days.map { ($0.date, $0.totalTokens) },
                   models: gemini.dayModels, sessions: gemini.daySessions)
+        }
+        if let antigravity {
+            apply(.antigravity, totals: antigravity.days.map { ($0.date, $0.totalTokens) },
+                  models: antigravity.dayModels, sessions: antigravity.daySessions)
         }
         if let copilot {
             apply(.copilot, totals: copilot.days.map { ($0.date, $0.totalTokens) },

@@ -89,6 +89,7 @@ struct OverviewView: View {
                                 kimi: state.kimi.result,
                                 openCode: state.opencode.result,
                                 gemini: state.gemini.result,
+                                antigravity: state.antigravity.result,
                                 range: range,
                                 onOpenModel: onOpenModel
                             )
@@ -161,6 +162,7 @@ struct OverviewView: View {
             kimi: state.kimi.result,
             openCode: state.opencode.result,
             gemini: state.gemini.result,
+            antigravity: state.antigravity.result,
             copilot: state.copilot.result,
             qwen: state.qwen.result,
             cursor: state.cursor.result,
@@ -239,6 +241,9 @@ struct OverviewView: View {
         case .gemini:
             guard let result = state.gemini.result else { return state.gemini.error ?? "本地用量待加载" }
             return "近 7 天 \(Fmt.int(result.weekSessions)) 会话 · \(Fmt.int(result.weekMessages)) 消息"
+        case .antigravity:
+            guard let result = state.antigravity.result else { return state.antigravity.error ?? "本地用量待加载" }
+            return "近 7 天 \(Fmt.int(result.weekSessions)) 会话 · \(Fmt.int(result.weekMessages)) 轮"
         case .copilot:
             guard let result = state.copilot.result else { return state.copilot.error ?? "已结束会话待加载" }
             return "近 7 天 \(Fmt.int(result.weekSessions)) 会话 · \(Fmt.int(result.weekSkills)) Skills"
@@ -260,6 +265,7 @@ struct OverviewView: View {
         case .kimi: return state.kimi.proc.running
         case .opencode: return state.opencode.proc.running
         case .gemini: return state.gemini.proc.running
+        case .antigravity: return state.antigravity.proc.running
         case .copilot: return state.copilot.proc.running
         case .qwen: return state.qwen.proc.running
         case .cursor: return state.cursor.proc.running
@@ -283,6 +289,7 @@ struct OverviewView: View {
             kimi: state.kimiQuota.result,
             ark: state.arkPlanQuota.result,
             zhipu: state.zhipuQuota.result,
+            antigravity: state.antigravityQuota.result,
             kimiObservedAt: state.kimiQuota.succeededAt,
             zhipuObservedAt: state.zhipuQuota.succeededAt
         )
@@ -326,7 +333,25 @@ struct OverviewView: View {
                 warning: zhipuQuotaWarning,
                 failed: state.zhipuQuota.error != nil
             ),
+            .init(
+                source: .antigravity,
+                title: "Antigravity",
+                loading: state.antigravityQuota.loading,
+                message: state.antigravityQuota.error ?? "安装并登录 agy CLI 后可查看订阅额度",
+                warning: antigravityQuotaWarning,
+                failed: state.antigravityQuota.error != nil
+                    && state.antigravityQuota.error != AntigravityQuotaError.cliNotFound.errorDescription
+            ),
         ]
+    }
+
+    private var antigravityQuotaWarning: String? {
+        guard state.antigravityQuota.result != nil, let error = state.antigravityQuota.error else {
+            return nil
+        }
+        guard let succeededAt = state.antigravityQuota.succeededAt else { return error }
+        let age = max(Int(now.timeIntervalSince(succeededAt) / 60), 0)
+        return "\(error) · 上次成功 \(age) 分钟前"
     }
 
     private var kimiQuotaWarning: String? {

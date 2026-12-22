@@ -187,6 +187,7 @@ enum LocalUsageActivity {
         kimi: KimiUsageResult? = nil,
         openCode: OpenCodeUsageResult? = nil,
         gemini: GeminiUsageResult? = nil,
+        antigravity: AntigravityUsageResult? = nil,
         filter rawFilter: Filter = .init(),
         range: UsageHistoryRange = .week,
         todayKey: String = DateUtil.today(),
@@ -259,6 +260,10 @@ enum LocalUsageActivity {
             case .gemini:
                 if let gemini {
                     ingest(.gemini, events: gemini.recentEvents, reportedTotal: gemini.recentEventsTotalCount)
+                }
+            case .antigravity:
+                if let antigravity {
+                    ingest(.antigravity, events: antigravity.recentEvents, reportedTotal: antigravity.recentEventsTotalCount)
                 }
             case .copilot, .qwen, .cursor, .deepseek:
                 break

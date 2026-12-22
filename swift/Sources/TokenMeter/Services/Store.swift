@@ -163,6 +163,7 @@ final class ConfigStore {
         static let kimiMonitor = "kimiMonitorEnabled"
         static let opencodeMonitor = "opencodeMonitorEnabled"
         static let geminiMonitor = "geminiMonitorEnabled"
+        static let antigravityMonitor = "antigravityMonitorEnabled"
         static let copilotMonitor = "copilotMonitorEnabled"
         static let qwenMonitor = "qwenMonitorEnabled"
         static let cursorMonitor = "cursorMonitorEnabled"
@@ -375,6 +376,11 @@ final class ConfigStore {
     var geminiMonitorEnabled: Bool {
         get { defaults.object(forKey: DKey.geminiMonitor) as? Bool ?? true }
         set { defaults.set(newValue, forKey: DKey.geminiMonitor) }
+    }
+
+    var antigravityMonitorEnabled: Bool {
+        get { defaults.object(forKey: DKey.antigravityMonitor) as? Bool ?? true }
+        set { defaults.set(newValue, forKey: DKey.antigravityMonitor) }
     }
 
     var copilotMonitorEnabled: Bool {

@@ -40,6 +40,7 @@ enum Provider: String, CaseIterable, Identifiable {
     case kimi = "Kimi Code"
     case opencode = "OpenCode"
     case gemini = "Gemini"
+    case antigravity = "Antigravity"
     case copilot = "Copilot"
     case qwen = "Qwen Code"
     case cursor = "Cursor"

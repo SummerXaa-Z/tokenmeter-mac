@@ -46,6 +46,7 @@ final class AppState: ObservableObject {
     @Published var kimiEnabled: Bool = true
     @Published var opencodeEnabled: Bool = true
     @Published var geminiEnabled: Bool = true
+    @Published var antigravityEnabled: Bool = true
     @Published var copilotEnabled: Bool = true
     @Published var qwenEnabled: Bool = true
     @Published var cursorEnabled: Bool = true
@@ -74,6 +75,7 @@ final class AppState: ObservableObject {
     @Published var kimi: SourceCache<KimiUsageResult> = .init()
     @Published var opencode: SourceCache<OpenCodeUsageResult> = .init()
     @Published var gemini: SourceCache<GeminiUsageResult> = .init()
+    @Published var antigravity: SourceCache<AntigravityUsageResult> = .init()
     @Published var copilot: SourceCache<CopilotUsageResult> = .init()
     @Published var qwen: SourceCache<QwenCodeUsageResult> = .init()
     @Published var cursor: SourceCache<CursorUsageResult> = .init()
@@ -85,12 +87,15 @@ final class AppState: ObservableObject {
     @Published var arkPlanQuota: QuotaCache<ArkPlanQuotaSnapshot> = .init()
     // 智谱订阅额度同样只在用户明确配置 Key 后查询官方接口。
     @Published var zhipuQuota: QuotaCache<ZhipuQuotaResult> = .init()
+    // Antigravity 订阅额度通过本机已登录官方 agy CLI (`agy usage --json`) 读取。
+    @Published var antigravityQuota: QuotaCache<AntigravityQuotaSnapshot> = .init()
 
     // 缓存新鲜度：60s 内视为新鲜，View 出现时直接复用
     static let sourceTTL: TimeInterval = 60
     nonisolated static let kimiQuotaLastGoodTTL: TimeInterval = 10 * 60
     nonisolated static let zhipuQuotaLastGoodTTL: TimeInterval = 10 * 60
     nonisolated static let arkPlanQuotaLastGoodTTL: TimeInterval = 10 * 60
+    nonisolated static let antigravityQuotaLastGoodTTL: TimeInterval = 10 * 60
     nonisolated static let codexLiveQuotaLastGoodTTL: TimeInterval = 10 * 60
 
     private let store = ConfigStore.shared
@@ -107,6 +112,7 @@ final class AppState: ObservableObject {
     private var kimiRefresh = ForcedRefreshCoalescer()
     private var opencodeRefresh = ForcedRefreshCoalescer()
     private var geminiRefresh = ForcedRefreshCoalescer()
+    private var antigravityRefresh = ForcedRefreshCoalescer()
     private var copilotRefresh = ForcedRefreshCoalescer()
     private var qwenRefresh = ForcedRefreshCoalescer()
     private var cursorRefresh = ForcedRefreshCoalescer()
@@ -120,6 +126,7 @@ final class AppState: ObservableObject {
         onKimiChanged: { [weak self] in self?.replaceKimiQuota($0) },
         onZhipuChanged: { [weak self] in self?.replaceZhipuQuota($0) })
     private var arkPlanQuotaRefresh = ForcedRefreshCoalescer()
+    private var antigravityQuotaRefresh = ForcedRefreshCoalescer()
     private let balanceRefreshCompletion = RefreshCompletionWaiter()
     private let usageRefreshCompletion = RefreshCompletionWaiter()
     private let claudeRefreshCompletion = RefreshCompletionWaiter()
@@ -127,12 +134,14 @@ final class AppState: ObservableObject {
     private let kimiRefreshCompletion = RefreshCompletionWaiter()
     private let opencodeRefreshCompletion = RefreshCompletionWaiter()
     private let geminiRefreshCompletion = RefreshCompletionWaiter()
+    private let antigravityRefreshCompletion = RefreshCompletionWaiter()
     private let copilotRefreshCompletion = RefreshCompletionWaiter()
     private let qwenRefreshCompletion = RefreshCompletionWaiter()
     private let cursorRefreshCompletion = RefreshCompletionWaiter()
     private let kimiQuotaRefreshCompletion = RefreshCompletionWaiter()
     private let zhipuQuotaRefreshCompletion = RefreshCompletionWaiter()
     private let arkPlanQuotaRefreshCompletion = RefreshCompletionWaiter()
+    private let antigravityQuotaRefreshCompletion = RefreshCompletionWaiter()
 
     init(historyPersistence: HistoryPersistenceCoordinator = .live) {
         self.historyPersistence = historyPersistence
@@ -145,6 +154,7 @@ final class AppState: ObservableObject {
         kimiEnabled = store.kimiMonitorEnabled
         opencodeEnabled = store.opencodeMonitorEnabled
         geminiEnabled = store.geminiMonitorEnabled
+        antigravityEnabled = store.antigravityMonitorEnabled
         copilotEnabled = store.copilotMonitorEnabled
         qwenEnabled = store.qwenMonitorEnabled
         cursorEnabled = store.cursorMonitorEnabled
@@ -289,6 +299,7 @@ final class AppState: ObservableObject {
         case .kimi: return kimiEnabled
         case .opencode: return opencodeEnabled
         case .gemini: return geminiEnabled
+        case .antigravity: return antigravityEnabled
         case .copilot: return copilotEnabled
         case .qwen: return qwenEnabled
         case .cursor: return cursorEnabled
@@ -321,6 +332,7 @@ final class AppState: ObservableObject {
         case .kimiQuota: await loadKimiQuota(force: force)
         case .zhipuQuota: await loadZhipuQuota(force: force)
         case .arkPlanQuota: await loadArkPlanQuota(force: force)
+        case .antigravityQuota: await loadAntigravityQuota(force: force)
         case .usage(let source):
             switch source {
             case .deepseek: await loadUsage(force: force)
@@ -329,6 +341,7 @@ final class AppState: ObservableObject {
             case .kimi: await loadKimi(force: force)
             case .opencode: await loadOpenCode(force: force)
             case .gemini: await loadGemini(force: force)
+            case .antigravity: await loadAntigravity(force: force)
             case .copilot: await loadCopilot(force: force)
             case .qwen: await loadQwen(force: force)
             case .cursor: await loadCursor(force: force)
@@ -343,13 +356,15 @@ final class AppState: ObservableObject {
         kimi: Bool,
         opencode: Bool,
         gemini: Bool,
+        antigravity: Bool = false,
         copilot: Bool,
         qwen: Bool = false,
         cursor: Bool
     ) -> [RefreshSource] {
         let enabled: [HistorySource: Bool] = [
             .deepseek: deepseek, .claude: claude, .codex: codex, .kimi: kimi,
-            .opencode: opencode, .gemini: gemini, .copilot: copilot, .qwen: qwen, .cursor: cursor,
+            .opencode: opencode, .gemini: gemini, .antigravity: antigravity,
+            .copilot: copilot, .qwen: qwen, .cursor: cursor,
         ]
         return SourceCatalog.entries.map(\.source).filter { enabled[$0] == true }
     }
@@ -389,6 +404,7 @@ final class AppState: ObservableObject {
         case .kimi: kimi.loadedAt = nil
         case .opencode: opencode.loadedAt = nil
         case .gemini: gemini.loadedAt = nil
+        case .antigravity: antigravity.loadedAt = nil
         case .copilot: copilot.loadedAt = nil
         case .qwen: qwen.loadedAt = nil
         case .deepseek, .cursor: break
@@ -403,6 +419,7 @@ final class AppState: ObservableObject {
         case .kimi: enabled = kimiEnabled
         case .opencode: enabled = opencodeEnabled
         case .gemini: enabled = geminiEnabled
+        case .antigravity: enabled = antigravityEnabled
         case .copilot: enabled = copilotEnabled
         case .qwen: enabled = qwenEnabled
         case .deepseek, .cursor: return false
@@ -433,6 +450,7 @@ final class AppState: ObservableObject {
         case .kimi: kimi.error = message; kimi.loadedAt = now
         case .opencode: opencode.error = message; opencode.loadedAt = now
         case .gemini: gemini.error = message; gemini.loadedAt = now
+        case .antigravity: antigravity.error = message; antigravity.loadedAt = now
         case .copilot: copilot.error = message; copilot.loadedAt = now
         case .qwen: qwen.error = message; qwen.loadedAt = now
         case .deepseek, .cursor: return false
@@ -549,6 +567,19 @@ final class AppState: ObservableObject {
         gemini.loadedAt = Date()
         localCollectionVersions.acceptedLive(.gemini)
         persistCollectionHistory(.gemini, days: result.days.map {
+            (date: $0.date, totalTokens: $0.totalTokens, cost: nil)
+        }, dayModels: result.dayModels, daySessions: result.daySessions)
+        return true
+    }
+
+    @discardableResult
+    func acceptAntigravityCollection(_ result: AntigravityUsageResult, requestRevision: UInt? = nil) -> Bool {
+        guard acceptsLocalCollection(.antigravity, requestRevision: requestRevision) else { return false }
+        antigravity.result = result
+        antigravity.error = nil
+        antigravity.loadedAt = Date()
+        localCollectionVersions.acceptedLive(.antigravity)
+        persistCollectionHistory(.antigravity, days: result.days.map {
             (date: $0.date, totalTokens: $0.totalTokens, cost: nil)
         }, dayModels: result.dayModels, daySessions: result.daySessions)
         return true
@@ -778,6 +809,15 @@ final class AppState: ObservableObject {
             }.value
             guard acceptsBackfillCollection(ticket) else { return .superseded }
             guard try await recordBackfillHistory(.gemini, days: r.days.map { ($0.date, $0.totalTokens, nil) },
+                                   dayModels: r.dayModels,
+                                   daySessions: r.daySessions, ticket: ticket)
+            else { return .superseded }
+        case .antigravity:
+            let r = try await Task.detached(priority: .utility) {
+                try AntigravityUsage.load(now: now, windowDays: windowDays)
+            }.value
+            guard acceptsBackfillCollection(ticket) else { return .superseded }
+            guard try await recordBackfillHistory(.antigravity, days: r.days.map { ($0.date, $0.totalTokens, nil) },
                                    dayModels: r.dayModels,
                                    daySessions: r.daySessions, ticket: ticket)
             else { return .superseded }
@@ -1039,6 +1079,51 @@ final class AppState: ObservableObject {
             guard geminiRefresh.finish() else { break }
             guard geminiEnabled, GeminiUsage.isAvailable else {
                 geminiRefresh.cancel()
+                break
+            }
+        }
+    }
+
+    func loadAntigravity(force: Bool = false) async {
+        guard !RuntimeEnvironment.isIsolated else { return }
+        guard antigravityEnabled, AntigravityUsage.isAvailable else { return }
+        if !force, !antigravityRefresh.isRefreshing, isFresh(antigravity.loadedAt) { return }
+        guard antigravityRefresh.request(force: force) else {
+            await antigravityRefreshCompletion.wait()
+            return
+        }
+        antigravity.loading = true
+        defer {
+            antigravity.loading = false
+            antigravityRefreshCompletion.resumeAll()
+        }
+
+        while true {
+            antigravity.proc = ProcessStatus.antigravity()
+            let collectStarted = Date()
+            let requestRevision = localCollectionRevision(for: .antigravity)
+            do {
+                let result = try await Task.detached(priority: .userInitiated) {
+                    try AntigravityUsage.load()
+                }.value
+                acceptAntigravityCollection(result, requestRevision: requestRevision)
+                CollectAttemptLog.record(.init(
+                    source: .antigravity, startedAt: collectStarted,
+                    finishedAt: Date(), failure: nil))
+            } catch {
+                let message = (error as? AntigravityUsageError)?.errorDescription
+                    ?? error.localizedDescription
+                acceptLocalCollectionFailure(.antigravity, message: message, requestRevision: requestRevision)
+                CollectAttemptLog.record(.init(
+                    source: .antigravity, startedAt: collectStarted, finishedAt: Date(),
+                    failure: CollectAttemptLog.failureSummary(message)))
+            }
+            collectRevision &+= 1
+
+            await flushHistoryWrites()
+            guard antigravityRefresh.finish() else { break }
+            guard antigravityEnabled, AntigravityUsage.isAvailable else {
+                antigravityRefresh.cancel()
                 break
             }
         }
@@ -1486,6 +1571,82 @@ final class AppState: ObservableObject {
         }
     }
 
+    private var antigravityQuotaExpiryTask: Task<Void, Never>?
+
+    func loadAntigravityQuota(force: Bool = false) async {
+        guard !RuntimeEnvironment.isIsolated else { return }
+        if !force, !antigravityQuotaRefresh.isRefreshing, isFresh(antigravityQuota.loadedAt) { return }
+        guard antigravityQuotaRefresh.request(force: force) else {
+            await antigravityQuotaRefreshCompletion.wait()
+            return
+        }
+        antigravityQuota.loading = true
+        defer {
+            antigravityQuota.loading = false
+            antigravityQuotaRefreshCompletion.resumeAll()
+        }
+
+        while true {
+            antigravityQuota.error = nil
+            do {
+                antigravityQuota.result = try await AntigravityQuotaService.load()
+                antigravityQuota.succeededAt = Date()
+                cancelAntigravityQuotaExpiry()
+            } catch {
+                if let quotaError = error as? AntigravityQuotaError,
+                   Self.shouldKeepAntigravityQuotaLastGood(
+                    error: quotaError,
+                    succeededAt: antigravityQuota.succeededAt,
+                    now: Date()
+                   ), let succeededAt = antigravityQuota.succeededAt {
+                    scheduleAntigravityQuotaExpiry(succeededAt: succeededAt)
+                } else {
+                    cancelAntigravityQuotaExpiry()
+                    antigravityQuota.result = nil
+                    antigravityQuota.succeededAt = nil
+                }
+                antigravityQuota.error = (error as? AntigravityQuotaError)?.errorDescription
+                    ?? "Antigravity 订阅额度暂不可用"
+            }
+            antigravityQuota.loadedAt = Date()
+
+            guard antigravityQuotaRefresh.finish() else { break }
+        }
+    }
+
+    nonisolated static func shouldKeepAntigravityQuotaLastGood(
+        error: AntigravityQuotaError,
+        succeededAt: Date?,
+        now: Date
+    ) -> Bool {
+        guard error.isTransient, let succeededAt else { return false }
+        let age = now.timeIntervalSince(succeededAt)
+        return age >= 0 && age <= antigravityQuotaLastGoodTTL
+    }
+
+    private func cancelAntigravityQuotaExpiry() {
+        antigravityQuotaExpiryTask?.cancel()
+        antigravityQuotaExpiryTask = nil
+    }
+
+    private func scheduleAntigravityQuotaExpiry(succeededAt: Date) {
+        cancelAntigravityQuotaExpiry()
+        let expiresAt = succeededAt.addingTimeInterval(Self.antigravityQuotaLastGoodTTL)
+        let delay = max(expiresAt.timeIntervalSinceNow, 0)
+        let nanoseconds = UInt64(min(delay, Double(UInt64.max) / 1_000_000_000) * 1_000_000_000)
+        antigravityQuotaExpiryTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: nanoseconds)
+            guard !Task.isCancelled, let self else { return }
+            guard self.antigravityQuota.succeededAt == succeededAt,
+                  Date() >= expiresAt,
+                  self.antigravityQuota.error != nil
+            else { return }
+            self.antigravityQuota.result = nil
+            self.antigravityQuota.succeededAt = nil
+            self.antigravityQuotaExpiryTask = nil
+        }
+    }
+
     func loadSubscriptionQuotas(force: Bool = false) async {
         await refresh(scope: .subscriptions, force: force)
     }
@@ -1620,6 +1781,14 @@ final class AppState: ObservableObject {
         geminiEnabled = enabled
         requestStatusRefresh()
         if enabled { Task { await loadGemini(force: true) } }
+    }
+
+    func setAntigravityEnabled(_ enabled: Bool) {
+        if antigravityEnabled != enabled { invalidateLocalCollection(.antigravity) }
+        store.antigravityMonitorEnabled = enabled
+        antigravityEnabled = enabled
+        requestStatusRefresh()
+        if enabled { Task { await loadAntigravity(force: true) } }
     }
 
     func setCopilotEnabled(_ enabled: Bool) {

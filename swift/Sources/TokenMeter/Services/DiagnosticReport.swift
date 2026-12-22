@@ -170,6 +170,16 @@ enum DiagnosticReport {
                     lastCollect: lastCollectText(for: .gemini)
                 ),
                 SourceStatus(
+                    name: "Antigravity",
+                    enabled: store.antigravityMonitorEnabled,
+                    available: AntigravityUsage.isAvailable,
+                    running: runningText(ProcessStatus.antigravity()),
+                    path: SourceHealth.shortened(AntigravityUsage.defaultRoots),
+                    detail: "structuredUsageOnly=yes",
+                    lastWrite: lastWriteISO(for: .antigravity),
+                    lastCollect: lastCollectText(for: .antigravity)
+                ),
+                SourceStatus(
                     name: "GitHub Copilot CLI",
                     enabled: store.copilotMonitorEnabled,
                     available: CopilotUsage.isAvailable,

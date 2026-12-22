@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.86.0 — 2026-12-23 — 支持 Google Antigravity（本地 Token 采集 + 官方 agy 订阅额度）
+
+- **Antigravity 本地 Token 采集（App + `agy` CLI 双目录）**：新增 `AntigravityUsage` 采集器，只读扫描 `~/.gemini/antigravity/brain/<id>/.system_generated/logs/transcript.jsonl` 与 `~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript.jsonl`，仅解码步序号、类型、状态、时间、模型与 `input_tokens` / `cache_read_tokens` / `output_tokens` 白名单字段（不读取对话正文、思考、工具参数或凭据）；按 `(conversation_id, step_index)` 跨目录去重，忽略 `RUNNING` 未完成步，将无模型名的 `CHECKPOINT` 压缩步记为 `compaction` 不猜测模型名；自有模型暂无公开 API 单价时保持缺价不冒充 `$0.00`。
+- **Antigravity 来源详情页与全链路接入**：新增 `AntigravityView`（今日用量、今日 24 小时分时柱图与 CSV、三类 Token 趋势、模型分布、折叠近期请求明细、周期 API 等价与环比），同步接入总览聚合、模型榜来源筛选、近期请求明细（每源 200 条上限）、用量导出 CSV（新增 `Antigravity` 列）、90 天历史回填、设置开关、运行状态探测（`agy` CLI 与桌面端）与数据源健康/诊断报告。
+- **Antigravity 官方订阅剩余额度（`agy usage --json`）**：新增 `AntigravityQuotaService`，仅调用用户本机已安装并登录的官方 `agy usage --json`（不读凭据文件、不探测未公开端口、环境变量剥离 API Key），接入总览「订阅剩余量」卡（按模型分组展示 `5小时` / `周` 剩余与重置倒计时、长窗口节奏预测）、≤10% 低额度提醒与菜单栏图标染色；兼容 Google Workspace 共享额度/按量付费空桶摘要（不套消费级倒计时）及未安装 `agy` 时静默折叠到「其他额度来源」。
+- **验证与限制**：`TokenMeterTests` 796/796 通过（新增 `AntigravityUsageTests`、`AntigravityQuotaServiceTests` 并扩展 `CollectionAcceptanceTests` / `SourceCatalogTests` / `RefreshCoordinatorTests` / CSV 回归）；`TokenMeterUI` XCUITest 9/9 通过（新增 `testAntigravityQuotaGroupsAndOrderStayInside420pt`）；离屏渲染确定性闸门 128/128 张明暗夹具同构建两跑逐字节一致；Release 元数据验证通过（`v3.86.0`、`com.deepseek.monitor.mac`、`arm64`）。本机无 Developer ID 证书，发行 DMG 为 ad-hoc 签名且未公证。
+
 ## v3.85.0 — 2026-12-22 — 近期请求明细 · 模型榜来源筛选 · 分时补齐与真实菜单栏 UI 验收
 
 - **本地近期请求 / 事件明细与多维筛选**：新增 `LocalUsageActivity`、`OverviewActivityCard`（总览按需展开）及 `SourceRecentActivityCard`（挂载于 5 个具备 `.recentActivity` 能力的来源页并默认折叠）。支持来源、OpenCode 上游供应商（仅显式字段，不从模型名猜测）与模型三级联动原生菜单筛选、重置、行点击下钻模型详情以及带口径/缺价说明的 CSV 导出；每源严格保留最近 200 条有界样本，触发截断时始终以源实际保留量（如 `200/245`）显式标注样本覆盖范围，不将截断明细冒充完整期间总量。

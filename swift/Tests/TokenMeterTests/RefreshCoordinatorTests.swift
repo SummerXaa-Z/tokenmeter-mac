@@ -6,13 +6,13 @@ final class RefreshCoordinatorTests: XCTestCase {
         let enabled = Set(HistorySource.allCases)
         let expected: [RefreshOperation] = [.deepseekBalance]
             + SourceCatalog.entries.map { .usage($0.source) }
-            + [.kimiQuota, .zhipuQuota, .arkPlanQuota]
+            + [.kimiQuota, .zhipuQuota, .arkPlanQuota, .antigravityQuota]
         XCTAssertEqual(RefreshPlan.make(scope: .overview, enabledSources: enabled).operations, expected)
         XCTAssertEqual(RefreshPlan.make(scope: .scheduled, enabledSources: enabled).operations, expected)
     }
 
     func testAccountPlanDoesNotDependOnCodingSourceOrMenubarSelection() {
-        let expected: [RefreshOperation] = [.kimiQuota, .zhipuQuota, .arkPlanQuota]
+        let expected: [RefreshOperation] = [.kimiQuota, .zhipuQuota, .arkPlanQuota, .antigravityQuota]
         XCTAssertEqual(RefreshPlan.make(scope: .status(usageSources: []), enabledSources: []).operations, expected)
         XCTAssertEqual(RefreshPlan.make(scope: .scheduled, enabledSources: []).operations, expected)
         XCTAssertEqual(RefreshPlan.make(scope: .subscriptions, enabledSources: Set(HistorySource.allCases)).operations,
@@ -24,7 +24,7 @@ final class RefreshCoordinatorTests: XCTestCase {
         XCTAssertEqual(RefreshPlan.make(scope: .platform, enabledSources: enabled).operations,
                        [.deepseekBalance, .usage(.deepseek)])
         XCTAssertEqual(RefreshPlan.make(scope: .status(usageSources: [.claude, .codex]), enabledSources: enabled).operations,
-                       [.usage(.claude), .kimiQuota, .zhipuQuota, .arkPlanQuota])
+                       [.usage(.claude), .kimiQuota, .zhipuQuota, .arkPlanQuota, .antigravityQuota])
         XCTAssertEqual(RefreshPlan.make(scope: .platform, enabledSources: []).operations, [])
     }
 

@@ -17,6 +17,7 @@ struct OverviewSourceSelection: Equatable {
         kimi: Bool = false,
         opencode: Bool,
         gemini: Bool,
+        antigravity: Bool = false,
         copilot: Bool,
         qwen: Bool = false,
         cursor: Bool
@@ -27,6 +28,7 @@ struct OverviewSourceSelection: Equatable {
             (kimi, .kimi),
             (opencode, .opencode),
             (gemini, .gemini),
+            (antigravity, .antigravity),
             (copilot, .copilot),
             (qwen, .qwen),
             (cursor, .cursor),

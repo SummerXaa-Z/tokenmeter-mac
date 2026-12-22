@@ -15,6 +15,7 @@ enum Theme {
     static let cursor = Color(hex: 0x7C8AFF)       // Cursor 紫蓝
     static let opencode = Color(hex: 0xF59E0B)     // OpenCode 琥珀
     static let gemini = Color(hex: 0x4285F4)       // Gemini 蓝
+    static let antigravity = Color(hex: 0x06B6D4)  // Antigravity 青
     static let copilot = Color(hex: 0x6E40C9)      // GitHub Copilot 紫
     static let qwen = Color(hex: 0x615CED)          // Qwen 蓝紫
     static let zhipu = Color(hex: 0x3859FF)         // 智谱品牌蓝

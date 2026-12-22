@@ -35,7 +35,7 @@ final class UnknownReferenceCostTests: XCTestCase {
         XCTAssertTrue(summary.isFullyPriced)
         let csv = UsageCSVExport.makeCSV([.init(date: date, bySource: [.codex: 5], cost: 0)],
             apiValueByDate: [date: 0], todayKey: date)
-        XCTAssertTrue(csv.contains("汇总,0,5,0,0,0,0,0,0,5,0,0.00,0.00"))
+        XCTAssertTrue(csv.contains("汇总,0,5,0,0,0,0,0,0,0,5,0,0.00,0.00"))
     }
 
     func testAllMissingPriceWeekHasNoRoiWhileMixedWeekIsALowerBound() throws {

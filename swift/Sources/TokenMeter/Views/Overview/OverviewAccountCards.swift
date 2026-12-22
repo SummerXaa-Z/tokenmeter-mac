@@ -234,7 +234,7 @@ struct OverviewSubscriptionQuotaCard: View {
                         Text("刻度线为匀速消耗此刻应剩的位置；节奏按窗口内已用比例线性外推，仅供参考。")
                             .font(Theme.footnoteFont).foregroundStyle(.secondary)
                     }
-                    Text("Codex 默认读取本地快照，开启实时配额后才使用本机登录态查询官方接口。Kimi 使用配置的 Key 查询官方接口，未配置时仅访问本机 127.0.0.1。方舟只调用本机已登录 arkcli；智谱使用配置的 Key 查询所选域名的官方接口。")
+                    Text("Codex 默认读取本地快照，开启实时配额后才使用本机登录态查询官方接口。Kimi 使用配置的 Key 查询官方接口，未配置时仅访问本机 127.0.0.1。方舟只调用本机已登录 arkcli；智谱使用配置的 Key 查询所选域名的官方接口；Antigravity 只调用本机已登录官方 agy CLI（agy usage --json）。")
                         .font(Theme.detailFont).foregroundStyle(.secondary)
                         .padding(.top, 5)
                 }
@@ -300,10 +300,13 @@ struct OverviewSubscriptionQuotaCard: View {
             }
 
             if group.periods.isEmpty {
-                Text("已检测到订阅，但当前没有可展示的额度窗口。")
+                Text(group.source == .antigravity
+                     ? "已连接 agy CLI，当前账户未提供 5 小时/周剩余桶（例如 Workspace 共享额度或按量付费）。"
+                     : "已检测到订阅，但当前没有可展示的额度窗口。")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .padding(.leading, 26)
+                    .fixedSize(horizontal: false, vertical: true)
             } else {
                 ForEach(group.periods) { period in
                     quotaPeriod(period, source: group.source)
@@ -383,6 +386,7 @@ struct OverviewSubscriptionQuotaCard: View {
         case .kimiCode: return "moon.stars"
         case .ark: return "cloud"
         case .zhipu: return "sparkles"
+        case .antigravity: return "atom"
         }
     }
 
@@ -392,6 +396,7 @@ struct OverviewSubscriptionQuotaCard: View {
         case .kimiCode: return Theme.kimi
         case .ark: return .orange
         case .zhipu: return Theme.zhipu
+        case .antigravity: return Theme.antigravity
         }
     }
 

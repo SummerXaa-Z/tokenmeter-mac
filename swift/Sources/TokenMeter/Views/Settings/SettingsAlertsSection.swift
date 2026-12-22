@@ -47,7 +47,7 @@ struct SettingsAlertsSection: View {
                 )) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("系统通知").font(.system(size: 12, weight: .semibold))
-                        Text("Codex / Kimi / 智谱 / 方舟额度 ≤10%、Claude 超阈值或 DeepSeek 余额过低时，仅在越线时提醒一次")
+                        Text("Codex / Kimi / 智谱 / 方舟 / Antigravity 额度 ≤10%、Claude 超阈值或 DeepSeek 余额过低时，仅在越线时提醒一次")
                             .font(.system(size: 11)).foregroundStyle(.secondary)
                     }
                 }

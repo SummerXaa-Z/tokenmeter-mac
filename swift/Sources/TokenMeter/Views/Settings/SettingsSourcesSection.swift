@@ -139,6 +139,8 @@ struct SettingsSourcesSection: View {
             return Binding(get: { state.opencodeEnabled }, set: { state.setOpenCodeEnabled($0) })
         case .gemini:
             return Binding(get: { state.geminiEnabled }, set: { state.setGeminiEnabled($0) })
+        case .antigravity:
+            return Binding(get: { state.antigravityEnabled }, set: { state.setAntigravityEnabled($0) })
         case .copilot:
             return Binding(get: { state.copilotEnabled }, set: { state.setCopilotEnabled($0) })
         case .qwen:
@@ -166,6 +168,7 @@ struct SettingsSourcesSection: View {
         case .kimi: return "usage journal；不影响订阅额度"
         case .opencode: return "SQLite 消息用量"
         case .gemini: return "session 用量"
+        case .antigravity: return "App 与 agy CLI transcript 用量"
         case .copilot: return "session 汇总"
         case .qwen: return "官方 session 聚合用量"
         case .cursor: return "通过 cursor.com 查询账户用量"
@@ -180,6 +183,7 @@ struct SettingsSourcesSection: View {
         case .kimi: return "moon.stars"
         case .opencode: return "curlybraces"
         case .gemini: return "wand.and.stars"
+        case .antigravity: return "atom"
         case .copilot: return "chevron.left.forwardslash.chevron.right"
         case .qwen: return "q.circle"
         case .cursor: return "cursorarrow.rays"
@@ -194,6 +198,7 @@ struct SettingsSourcesSection: View {
         case .kimi: return Theme.kimi
         case .opencode: return Theme.opencode
         case .gemini: return Theme.gemini
+        case .antigravity: return Theme.antigravity
         case .copilot: return Theme.copilot
         case .qwen: return Theme.qwen
         case .cursor: return Theme.cursor

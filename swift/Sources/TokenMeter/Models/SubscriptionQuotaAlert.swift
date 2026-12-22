@@ -22,6 +22,12 @@ enum SubscriptionQuotaAlert {
         worst(SubscriptionQuotaSnapshot(ark: result, now: now))
     }
 
+    static func antigravityWorstRemainingPercent(
+        _ result: AntigravityQuotaSnapshot, now: Date = Date()
+    ) -> Double? {
+        worst(SubscriptionQuotaSnapshot(antigravity: result, now: now))
+    }
+
     private static func worst(_ snapshot: SubscriptionQuotaSnapshot) -> Double? {
         snapshot.groups.flatMap(\.periods)
             .compactMap(\.remainingPercent)

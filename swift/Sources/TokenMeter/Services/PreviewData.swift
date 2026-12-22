@@ -18,6 +18,7 @@ enum PreviewData {
         state.kimiEnabled = false
         state.opencodeEnabled = false
         state.geminiEnabled = false
+        state.antigravityEnabled = false
         state.copilotEnabled = false
         state.qwenEnabled = false
         state.cursorEnabled = false

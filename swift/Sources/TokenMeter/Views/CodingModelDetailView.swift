@@ -292,6 +292,7 @@ struct CodingModelDetailView: View {
         case .kimi: return state.kimi.result?.dayModels
         case .opencode: return state.opencode.result?.dayModels
         case .gemini: return state.gemini.result?.dayModels
+        case .antigravity: return state.antigravity.result?.dayModels
         case .copilot: return state.copilot.result?.dayModels
         case .qwen: return state.qwen.result?.dayModels
         case .cursor, .deepseek: return nil

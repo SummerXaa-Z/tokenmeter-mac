@@ -20,8 +20,8 @@ enum UsageCSVExport {
 
     private static let codingColumns: [(source: HistorySource, title: String)] = [
         (.claude, "Claude"), (.codex, "Codex"), (.kimi, "Kimi"),
-        (.opencode, "OpenCode"), (.gemini, "Gemini"), (.copilot, "Copilot"),
-        (.qwen, "Qwen Code"), (.cursor, "Cursor"),
+        (.opencode, "OpenCode"), (.gemini, "Gemini"), (.antigravity, "Antigravity"),
+        (.copilot, "Copilot"), (.qwen, "Qwen Code"), (.cursor, "Cursor"),
     ]
 
     /// 窗口起点日期键（含）；全部档与固定窗口档返回 nil。近 N 天=滚动窗口，

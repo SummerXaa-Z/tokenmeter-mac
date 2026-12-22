@@ -87,6 +87,8 @@ enum SourceTrendCSVExport {
             notes.append("输出 = 输出 + 推理（Codex 惯例，与图例一致）")
         case .gemini, .qwen:
             notes.append("推理单列（与图例一致）")
+        case .antigravity:
+            notes.append("本地会话日志仅记录缓存读取 / 新输入 / 输出三类 Token（与图例一致）")
         case .claude, .kimi, .opencode, .copilot:
             notes.append("推理并入输出（与图例一致）")
         case .deepseek, .cursor:

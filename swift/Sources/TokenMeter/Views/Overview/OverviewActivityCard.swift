@@ -10,6 +10,7 @@ struct OverviewActivityCard: View {
     let kimi: KimiUsageResult?
     let openCode: OpenCodeUsageResult?
     let gemini: GeminiUsageResult?
+    let antigravity: AntigravityUsageResult?
     let range: UsageHistoryRange
     let lockedSource: HistorySource?
     let embeddedInCard: Bool
@@ -38,6 +39,7 @@ struct OverviewActivityCard: View {
         kimi: KimiUsageResult? = nil,
         openCode: OpenCodeUsageResult? = nil,
         gemini: GeminiUsageResult? = nil,
+        antigravity: AntigravityUsageResult? = nil,
         range: UsageHistoryRange = .week,
         lockedSource: HistorySource? = nil,
         embeddedInCard: Bool = false,
@@ -51,6 +53,7 @@ struct OverviewActivityCard: View {
         self.kimi = kimi
         self.openCode = openCode
         self.gemini = gemini
+        self.antigravity = antigravity
         self.range = range
         self.lockedSource = lockedSource
         self.embeddedInCard = embeddedInCard
@@ -77,6 +80,7 @@ struct OverviewActivityCard: View {
             kimi: kimi,
             openCode: openCode,
             gemini: gemini,
+            antigravity: antigravity,
             filter: filter,
             range: range,
             todayKey: DateUtil.key(now)
@@ -444,6 +448,7 @@ struct SourceRecentActivityCard: View {
     var kimi: KimiUsageResult? = nil
     var openCode: OpenCodeUsageResult? = nil
     var gemini: GeminiUsageResult? = nil
+    var antigravity: AntigravityUsageResult? = nil
     var range: UsageHistoryRange = .week
     @State private var isExpanded: Bool
 
@@ -454,6 +459,7 @@ struct SourceRecentActivityCard: View {
         kimi: KimiUsageResult? = nil,
         openCode: OpenCodeUsageResult? = nil,
         gemini: GeminiUsageResult? = nil,
+        antigravity: AntigravityUsageResult? = nil,
         range: UsageHistoryRange = .week,
         initialExpanded: Bool = false
     ) {
@@ -463,6 +469,7 @@ struct SourceRecentActivityCard: View {
         self.kimi = kimi
         self.openCode = openCode
         self.gemini = gemini
+        self.antigravity = antigravity
         self.range = range
         _isExpanded = State(initialValue: initialExpanded)
     }
@@ -480,6 +487,7 @@ struct SourceRecentActivityCard: View {
                     kimi: kimi,
                     openCode: openCode,
                     gemini: gemini,
+                    antigravity: antigravity,
                     range: range,
                     lockedSource: source,
                     embeddedInCard: true

@@ -8,7 +8,7 @@ TokenMeter 是原生 macOS 菜单栏用量监控工具。汇总本机 Coding Age
 
 从 [GitHub Releases](https://github.com/SummerXaa-Z/tokenmeter-mac/releases) 选择对应版本，阅读该版本的签名与安装说明，下载 DMG 后将 App 拖入 `/Applications`。首次打开、配置来源和常见问题见 [用户指南](docs/user-guide.md)。
 
-点击菜单栏图标即可进入总览。支持的本地来源包括 Claude Code、Codex、Kimi Code、OpenCode、Gemini CLI、GitHub Copilot CLI 和 Qwen Code；Cursor、DeepSeek 及部分实时额度另有账户查询边界，见 [来源覆盖与数据口径](docs/local-source-coverage.md)。
+点击菜单栏图标即可进入总览。支持的本地来源包括 Claude Code、Codex、Kimi Code、OpenCode、Gemini CLI、Antigravity、GitHub Copilot CLI 和 Qwen Code；Cursor、DeepSeek 及部分实时额度（含官方 `agy usage`）另有账户查询边界，见 [来源覆盖与数据口径](docs/local-source-coverage.md)。
 
 本地会话统计不会上传到 TokenMeter 服务。开启账户查询时会访问对应服务，手填凭据存入 macOS Keychain；API 等价费用是内置价格快照的估算，不能代替实际账单。
 
