@@ -127,7 +127,7 @@ struct OverviewActivityCard: View {
                 VStack(spacing: 0) {
                     ForEach(Array(visibleItems.enumerated()), id: \.element.id) { index, item in
                         if index > 0 { Divider().opacity(0.35) }
-                        activityRowContainer(item)
+                        activityRowContainer(item, index: index)
                     }
                 }
                 if data.items.count > Self.collapsedLimit {
@@ -271,7 +271,7 @@ struct OverviewActivityCard: View {
     }
 
     @ViewBuilder
-    private func activityRowContainer(_ item: LocalUsageActivityItem) -> some View {
+    private func activityRowContainer(_ item: LocalUsageActivityItem, index: Int) -> some View {
         if let onOpenModel {
             Button {
                 onOpenModel(item.source, item.model)
@@ -283,6 +283,7 @@ struct OverviewActivityCard: View {
             .buttonStyle(.borderless)
             .help("查看 \(item.model) 在 \(item.source.overviewName) 下的历史与费用明细")
             .accessibilityHint("打开该模型明细")
+            .accessibilityIdentifier("TokenMeter.Activity.Row.\(index)")
         } else {
             activityRow(item, showChevron: false)
         }

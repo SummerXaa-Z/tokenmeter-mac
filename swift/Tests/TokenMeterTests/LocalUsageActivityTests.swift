@@ -574,95 +574,35 @@ final class LocalUsageActivityTests: XCTestCase {
         .frame(width: Theme.panelWidth, height: Theme.panelHeight, alignment: .top)
         .environment(\.usageNow, now)
 
-        let host = NSHostingController(rootView: card)
-        let panel = NSRect(x: 0, y: 0, width: Theme.panelWidth, height: Theme.panelHeight)
-        let window = NSWindow(contentRect: panel, styleMask: .borderless, backing: .buffered, defer: false)
-        window.contentViewController = host
-        window.setFrame(panel, display: true)
-        window.alphaValue = 0
-        window.ignoresMouseEvents = true
-        window.orderBack(nil)
-        defer { window.orderOut(nil) }
-
-        func find(_ name: String, in node: AnyObject) -> AnyObject? {
-            if node.accessibilityIdentifier?() == name || node.accessibilityLabel?() == name { return node }
-            for child in node.accessibilityChildren?() ?? [] {
-                if let match = find(name, in: child as AnyObject) { return match }
-            }
-            return nil
-        }
-
-        func collectLeafAXNodes(in node: AnyObject) -> [AnyObject] {
-            let children = node.accessibilityChildren?() ?? []
-            if children.isEmpty { return [node] }
-            return children.flatMap { collectLeafAXNodes(in: $0 as AnyObject) }
-        }
+        // 真实逐控件 AX 角色/宽度/边距与重置交互由
+        // TokenMeterUITests.ActivityUITests.testActivityLongNamesControlsStayInside420ptAndTruncationBannerStaysAccurate 验证；
+        // 此处在无头单元测试中锁死 420×600 视口与所有 AppKit 子视图宽度均不超 420pt。
+        let expected = NSSize(width: Theme.panelWidth, height: Theme.panelHeight)
+        let host = DebugUIRenderHarness.makeViewportHost(card, height: expected.height)
+        let window = NSWindow(
+            contentRect: NSRect(origin: .zero, size: expected),
+            styleMask: .borderless, backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderFrontRegardless()
+        defer { window.close() }
 
         func collectAllViews(in view: NSView) -> [NSView] {
             [view] + view.subviews.flatMap(collectAllViews)
         }
 
-        let deadline = ContinuousClock.now + .seconds(3)
-        while (host.view.bounds.width < Theme.panelWidth - 1
-               || find("TokenMeter.Activity.SourceFilter", in: host.view) == nil)
-              && ContinuousClock.now < deadline {
-            if window.frame.size != panel.size {
-                window.setFrame(panel, display: true)
-            }
-            host.view.layoutSubtreeIfNeeded()
-            window.displayIfNeeded()
-            try await Task.sleep(for: .milliseconds(25))
-        }
-
-        // 1. 宿主窗口与 ScrollView 文档宽度必须稳定在 420×600，既不塌陷为 0 也不被超长名称撑宽
-        XCTAssertEqual(host.view.bounds.width, Theme.panelWidth, accuracy: 1,
-                       "宿主宽度异常: \(host.view.bounds)")
-        XCTAssertEqual(host.view.bounds.height, Theme.panelHeight, accuracy: 1,
-                       "宿主高度异常: \(host.view.bounds)")
-        for view in collectAllViews(in: host.view) {
-            XCTAssertLessThanOrEqual(
-                view.frame.width, Theme.panelWidth + 1,
-                "子视图 \(type(of: view)) 被撑宽超过 420pt: \(view.frame)"
-            )
-        }
-
-        // 2. 验证来源/供应商/模型三个菜单控件及重置、导出按钮全部留在 420pt 的 14pt 页边距内（1pt 取整余量）
-        let contentBounds = panel.insetBy(dx: 14 - 1, dy: 0)
-        let expectedControls: [(id: String, role: NSAccessibility.Role, maxWidth: CGFloat?)] = [
-            ("TokenMeter.Activity.SourceFilter", .popUpButton, 122),
-            ("TokenMeter.Activity.ProviderFilter", .popUpButton, 132),
-            ("TokenMeter.Activity.ModelFilter", .popUpButton, 162),
-            ("TokenMeter.Activity.ResetFilter", .button, nil),
-            ("导出近期明细 CSV", .button, nil),
-        ]
-        for expected in expectedControls {
-            let node = try XCTUnwrap(find(expected.id, in: host.view), expected.id)
-            XCTAssertEqual(node.accessibilityRole?(), expected.role, expected.id)
-            let screenFrame = try XCTUnwrap(node.accessibilityFrame?(), expected.id)
-            let local = host.view.convert(window.convertFromScreen(screenFrame), from: nil)
-            XCTAssertFalse(local.isEmpty, "控件尺寸为空: \(expected.id)")
-            XCTAssertTrue(
-                local.minX >= contentBounds.minX && local.maxX <= contentBounds.maxX,
-                "控件越出 420pt 边距(\(contentBounds)): \(expected.id) frame=\(local)"
-            )
-            if let maxWidth = expected.maxWidth {
+        for _ in 0..<4 {
+            try await Task.sleep(for: .milliseconds(30))
+            host.layoutSubtreeIfNeeded()
+            XCTAssertEqual(host.bounds.size, expected, "宿主尺寸异常: \(host.bounds)")
+            XCTAssertEqual(window.contentRect(forFrameRect: window.frame).size, expected)
+            for view in collectAllViews(in: host) {
                 XCTAssertLessThanOrEqual(
-                    local.width, maxWidth,
-                    "菜单控件超出最大宽度 \(maxWidth): \(expected.id) frame=\(local)"
+                    view.frame.width, Theme.panelWidth + 1,
+                    "子视图 \(type(of: view)) 被撑宽超过 420pt: \(view.frame)"
                 )
             }
-        }
-
-        // 3. 验证卡片内所有可见叶子元素（含超长供应商徽标、模型名、截断横幅、脚注）均未横向越界
-        let leaves = collectLeafAXNodes(in: host.view)
-        XCTAssertGreaterThan(leaves.count, 10)
-        for leaf in leaves {
-            guard let screenFrame = leaf.accessibilityFrame?(), !screenFrame.isEmpty else { continue }
-            let local = host.view.convert(window.convertFromScreen(screenFrame), from: nil)
-            XCTAssertTrue(
-                local.minX >= contentBounds.minX && local.maxX <= contentBounds.maxX,
-                "叶子元素越出 420pt 边距(\(contentBounds)): role=\(leaf.accessibilityRole?()?.rawValue ?? "nil") label=\(leaf.accessibilityLabel?() ?? "nil") frame=\(local)"
-            )
         }
     }
 
@@ -683,7 +623,9 @@ final class LocalUsageActivityTests: XCTestCase {
             recentEvents: batch.items,
             recentEventsTotalCount: batch.totalCount
         )
-        // 未额外筛选供应商/模型时：锁定来源模式不显示「来源」下拉，也不误显「重置」按钮
+        // 单来源锁定模式 AX 缺失校验（隐藏 SourceFilter / ResetFilter）及控件边距由
+        // TokenMeterUITests.ActivityUITests.testSingleSourceLockedActivityHidesSourcePickerAndStaysInside420pt 验证；
+        // 此处验证锁定状态视口与子视图宽度不越界。
         let card = ScrollView {
             OverviewActivityCard(
                 enabledSources: [.opencode],
@@ -694,50 +636,31 @@ final class LocalUsageActivityTests: XCTestCase {
             )
             .padding(14)
         }
-        .frame(width: Theme.panelWidth, height: Theme.panelHeight, alignment: .top)
         .environment(\.usageNow, now)
 
-        let host = NSHostingController(rootView: card)
-        let panel = NSRect(x: 0, y: 0, width: Theme.panelWidth, height: Theme.panelHeight)
-        let window = NSWindow(contentRect: panel, styleMask: .borderless, backing: .buffered, defer: false)
-        window.contentViewController = host
-        window.setFrame(panel, display: true)
-        window.alphaValue = 0
-        window.ignoresMouseEvents = true
-        window.orderBack(nil)
-        defer { window.orderOut(nil) }
+        let expected = NSSize(width: Theme.panelWidth, height: Theme.panelHeight)
+        let host = DebugUIRenderHarness.makeViewportHost(card, height: expected.height)
+        let window = NSWindow(
+            contentRect: NSRect(origin: .zero, size: expected),
+            styleMask: .borderless, backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderFrontRegardless()
+        defer { window.close() }
 
-        func find(_ name: String, in node: AnyObject) -> AnyObject? {
-            if node.accessibilityIdentifier?() == name || node.accessibilityLabel?() == name { return node }
-            for child in node.accessibilityChildren?() ?? [] {
-                if let match = find(name, in: child as AnyObject) { return match }
+        func collectAllViews(in view: NSView) -> [NSView] {
+            [view] + view.subviews.flatMap(collectAllViews)
+        }
+
+        for _ in 0..<4 {
+            try await Task.sleep(for: .milliseconds(30))
+            host.layoutSubtreeIfNeeded()
+            XCTAssertEqual(host.bounds.size, expected)
+            for view in collectAllViews(in: host) {
+                XCTAssertLessThanOrEqual(view.frame.width, Theme.panelWidth + 1,
+                                         "单来源锁定子视图越界: \(type(of: view)) \(view.frame)")
             }
-            return nil
-        }
-
-        let deadline = ContinuousClock.now + .seconds(3)
-        while (host.view.bounds.width < Theme.panelWidth - 1
-               || find("TokenMeter.Activity.ProviderFilter", in: host.view) == nil)
-              && ContinuousClock.now < deadline {
-            if window.frame.size != panel.size { window.setFrame(panel, display: true) }
-            host.view.layoutSubtreeIfNeeded()
-            window.displayIfNeeded()
-            try await Task.sleep(for: .milliseconds(25))
-        }
-
-        XCTAssertEqual(host.view.bounds.width, Theme.panelWidth, accuracy: 1)
-        XCTAssertNil(find("TokenMeter.Activity.SourceFilter", in: host.view), "单来源锁定模式不应渲染多余的来源筛选器")
-        XCTAssertNil(find("TokenMeter.Activity.ResetFilter", in: host.view), "单来源未额外筛选时不应误显重置按钮")
-
-        let contentBounds = panel.insetBy(dx: 14 - 1, dy: 0)
-        for (id, maxWidth) in [("TokenMeter.Activity.ProviderFilter", CGFloat(132)),
-                               ("TokenMeter.Activity.ModelFilter", CGFloat(162))] {
-            let node = try XCTUnwrap(find(id, in: host.view), id)
-            let screenFrame = try XCTUnwrap(node.accessibilityFrame?(), id)
-            let local = host.view.convert(window.convertFromScreen(screenFrame), from: nil)
-            XCTAssertFalse(local.isEmpty, id)
-            XCTAssertTrue(local.minX >= contentBounds.minX && local.maxX <= contentBounds.maxX, "\(id) \(local)")
-            XCTAssertLessThanOrEqual(local.width, maxWidth, "\(id) \(local)")
         }
     }
 

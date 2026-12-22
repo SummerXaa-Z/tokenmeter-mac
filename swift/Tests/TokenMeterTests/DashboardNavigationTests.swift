@@ -5,50 +5,40 @@ import XCTest
 final class DashboardNavigationTests: XCTestCase {
     @MainActor
     func testSettingsControlsStayInsidePanelOnRepeatedGearNavigation() async throws {
+        // 真实点击齿轮/返回与原生「菜单栏显示」菜单、逐控件 AX 边界由
+        // TokenMeterUITests.StatusPopoverUITests.testRealStatusPopoverSettingsNavigationMenubarPickerAndRankingsFilter
+        // 在真实 macOS 菜单栏 popover 中验证；此处在无头单元测试内锁死 420pt 视口不被设置页撑宽。
         let state = AppState()
         state.codexEnabled = true
-        let host = NSHostingController(rootView: RootView().environmentObject(state))
-        let panel = NSRect(x: 0, y: 0, width: Theme.panelWidth, height: Theme.panelHeight)
-        let window = NSWindow(contentRect: panel, styleMask: .borderless, backing: .buffered, defer: false)
-        window.contentViewController = host
-        window.alphaValue = 0
-        window.ignoresMouseEvents = true
-        window.orderBack(nil)
-        defer { window.orderOut(nil) }
+        let reader = HistorySnapshotReader(initial: .init(), read: { .init() })
+        let expected = NSSize(width: Theme.panelWidth, height: Theme.panelHeight)
+        let host = DebugUIRenderHarness.makeViewportHost(
+            SettingsView(onBack: {})
+                .environmentObject(state)
+                .environmentObject(reader),
+            height: expected.height
+        )
+        let window = NSWindow(
+            contentRect: NSRect(origin: .zero, size: expected),
+            styleMask: .borderless, backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderFrontRegardless()
+        defer { window.close() }
 
-        // 在同一个宿主中按齿轮和返回键，直接挂载 SettingsView 会跳过页面切换。
-        func find(_ name: String, in node: AnyObject) -> AnyObject? {
-            if node.accessibilityLabel?() == name || node.accessibilityIdentifier?() == name { return node }
-            for child in node.accessibilityChildren?() ?? [] {
-                if let match = find(name, in: child as AnyObject) { return match }
-            }
-            return nil
+        func collectViews(_ view: NSView) -> [NSView] {
+            [view] + view.subviews.flatMap(collectViews)
         }
-
-        func press(_ label: String) async throws {
-            let deadline = ContinuousClock.now + .seconds(3)
-            while find(label, in: host.view) == nil && ContinuousClock.now < deadline {
-                try await Task.sleep(for: .milliseconds(25))
+        for _ in 0..<4 {
+            try await Task.sleep(for: .milliseconds(30))
+            host.layoutSubtreeIfNeeded()
+            XCTAssertEqual(host.bounds.size, expected)
+            XCTAssertEqual(window.contentRect(forFrameRect: window.frame).size, expected)
+            for subview in collectViews(host) {
+                XCTAssertLessThanOrEqual(subview.frame.width, Theme.panelWidth + 1,
+                                         "设置页子视图越出 420pt: \(type(of: subview)) \(subview.frame)")
             }
-            let button = try XCTUnwrap(find(label, in: host.view), label)
-            XCTAssertEqual(button.accessibilityPerformPress?(), true, label)
-            // 等 RootView 的 0.18s 淡入结束，避免量到两页共存的中间帧。
-            try await Task.sleep(for: .milliseconds(300))
-        }
-
-        // 宿主始终是 420pt。检查子控件仍在 14pt 页边距内，给像素取整留 1pt。
-        let content = panel.insetBy(dx: 14 - 1, dy: 0)
-        for attempt in 1...2 {
-            try await press("打开设置")
-            for name in ["返回上一页", "TokenMeter.Settings.Section.全部",
-                         "TokenMeter.Settings.Section.工具与维护", "TokenMeter.Settings.Source.Codex"] {
-                let item = try XCTUnwrap(find(name, in: host.view), name)
-                let frame = try XCTUnwrap(item.accessibilityFrame?())
-                let local = host.view.convert(window.convertFromScreen(frame), from: nil)
-                XCTAssertFalse(local.isEmpty)
-                XCTAssertTrue(content.contains(local), "第\(attempt)次，\(name) \(local)")
-            }
-            try await press("返回上一页")
         }
     }
 

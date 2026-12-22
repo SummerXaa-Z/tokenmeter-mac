@@ -20,6 +20,20 @@ enum DebugUIRenderHarness {
             return AnyView(roiSelectionFixture().environmentObject(reader))
         case "eight-sources":
             return AnyView(eightSourceTrendFixture().environmentObject(reader))
+        case "activity":
+            return AnyView(ActivityInteractiveSmokeView()
+                .environment(\.usageNow, PreviewData.renderNow)
+                .environmentObject(reader))
+        case "activity-long-names":
+            return AnyView(activityLongNamesTruncatedFixture()
+                .environment(\.usageNow, PreviewData.renderNow)
+                .environmentObject(reader))
+        case "activity-locked":
+            return AnyView(activityLockedSourceSmokeFixture()
+                .environment(\.usageNow, PreviewData.renderNow)
+                .environmentObject(reader))
+        case "source-period-pickers":
+            return AnyView(sourcePeriodPickersSmokeFixture())
         default: return AnyView(RootView())
         }
     }
@@ -1076,6 +1090,124 @@ enum DebugUIRenderHarness {
             }
             .padding(14)
         }
+    }
+
+    // UI 交互回归专用：承载近期明细筛选、重置与点击行下钻目标回报，不进入 ui-render 截图集。
+    private struct ActivityInteractiveSmokeView: View {
+        @State private var drilldownTarget: String?
+
+        var body: some View {
+            let now = PreviewData.renderNow
+            let today = DateUtil.key(now)
+            let claude = ClaudeUsageResult(
+                days: [], models: [], projects: [], todayHours: [], weekCompare: .empty, skills: [],
+                recentEvents: LocalUsageActivity.bounded([
+                    LocalUsageActivityItem(
+                        id: "", source: .claude, granularity: .request,
+                        timestamp: now.addingTimeInterval(-600), usageDate: today,
+                        model: "opus-5-5", upstreamProvider: nil,
+                        tally: .init(input: 12_000, cached: 180_000, cacheWrite: 8_000, output: 3_500),
+                        nativeEstimatedCostUSD: nil),
+                ]))
+            let codex = CodexUsageResult(
+                rateLimits: nil, allRateLimits: [], days: [], models: [], projects: [],
+                todayHours: [], skills: [],
+                recentEvents: LocalUsageActivity.bounded([
+                    LocalUsageActivityItem(
+                        id: "", source: .codex, granularity: .eventDelta,
+                        timestamp: now.addingTimeInterval(-1_800), usageDate: today,
+                        model: "gpt-5.4 (xhigh)", upstreamProvider: nil,
+                        tally: .init(input: 40_000, cached: 220_000, output: 6_000, reasoning: 2_000),
+                        nativeEstimatedCostUSD: nil),
+                ]))
+            let openCode = OpenCodeUsageResult(
+                days: [], models: [], todayHours: [],
+                recentEvents: LocalUsageActivity.bounded([
+                    LocalUsageActivityItem(
+                        id: "", source: .opencode, granularity: .request,
+                        timestamp: now.addingTimeInterval(-3_600), usageDate: today,
+                        model: "openai/gpt-5", upstreamProvider: "openai",
+                        tally: .init(input: 50_000, cached: 90_000, output: 10_000),
+                        nativeEstimatedCostUSD: 0.17),
+                    LocalUsageActivityItem(
+                        id: "", source: .opencode, granularity: .request,
+                        timestamp: now.addingTimeInterval(-5_400), usageDate: today,
+                        model: "custom-relay/private-coder-preview-x", upstreamProvider: "custom-relay",
+                        tally: .init(input: 30_000, output: 4_000),
+                        nativeEstimatedCostUSD: nil),
+                ]))
+            return ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    if let drilldownTarget {
+                        Text(drilldownTarget)
+                            .font(Theme.footnoteFont)
+                            .foregroundStyle(Theme.brand)
+                            .accessibilityIdentifier("TokenMeter.Activity.DrilldownTarget")
+                    }
+                    OverviewActivityCard(
+                        enabledSources: [.claude, .codex, .opencode, .copilot],
+                        claude: claude, codex: codex, openCode: openCode,
+                        range: .week,
+                        onOpenModel: { source, model in
+                            drilldownTarget = "已下钻: \(source.overviewName) / \(model)"
+                        }
+                    )
+                }
+                .padding(14)
+            }
+        }
+    }
+
+    private static func activityLockedSourceSmokeFixture() -> some View {
+        let now = PreviewData.renderNow
+        let today = DateUtil.key(now)
+        let longModel = "custom-relay/experimental-super-long-model-name-2026-10-03-preview-build-99"
+        let longProvider = "very-long-upstream-provider-name-relay-gateway-production-cluster"
+        let batch = LocalUsageActivity.boundedBatch([
+            .init(id: "", source: .opencode, granularity: .request,
+                  timestamp: now, usageDate: today,
+                  model: longModel, upstreamProvider: longProvider,
+                  tally: .init(input: 50_000, cached: 100_000, output: 5_000),
+                  nativeEstimatedCostUSD: nil),
+        ])
+        let openCode = OpenCodeUsageResult(
+            days: [], models: [], todayHours: [],
+            recentEvents: batch.items,
+            recentEventsTotalCount: batch.totalCount
+        )
+        return ScrollView {
+            OverviewActivityCard(
+                enabledSources: [.opencode],
+                openCode: openCode,
+                range: .day,
+                lockedSource: .opencode,
+                embeddedInCard: true
+            )
+            .padding(14)
+        }
+    }
+
+    private static func sourcePeriodPickersSmokeFixture() -> some View {
+        let now = PreviewData.renderNow
+        let todayKey = DateUtil.key(now)
+        let isolated = AppState()
+        let history = HistorySnapshotReader.Snapshot(
+            daily: [.init(date: todayKey, bySource: [.opencode: 500_000], cost: 0)],
+            models: [ModelUsageDay(date: todayKey, bySource: [
+                .opencode: .init(models: ["openai/gpt-5": .init(input: 400_000, output: 100_000)], sessions: 1),
+            ])]
+        )
+        let reader = HistorySnapshotReader(initial: history, read: { history })
+        return ScrollView {
+            VStack(spacing: 10) {
+                SourceAPICostCard(source: .opencode, liveDayModels: nil, subscriptionPlans: [], roiCurve: [])
+                SourceWeekCompareCard(source: .opencode)
+            }
+            .padding(14)
+        }
+        .environment(\.usageNow, now)
+        .environmentObject(isolated)
+        .environmentObject(reader)
     }
 
     // OpenCode / Gemini 非空合成页：覆盖补齐的 SourceHourCard 今日分时柱图、
