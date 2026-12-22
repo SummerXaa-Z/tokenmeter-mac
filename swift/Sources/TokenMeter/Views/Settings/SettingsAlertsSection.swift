@@ -24,7 +24,8 @@ struct SettingsAlertsSection: View {
                         Text("Codex 额度").tag("codex")
                         Text("全部").tag("all")
                     }
-                    .pickerStyle(.segmented)
+                    // 五个选项并排时的最小宽度会撑开整个设置页，包括滚动区外的标题栏。
+                    .pickerStyle(.menu)
                     .labelsHidden()
                     Text("「Claude + Codex」只计这两个工具的今日合计；「全部」为今日所有已启用 Coding 来源的合计（不含 DeepSeek 平台账户），与首页口径一致。")
                         .font(.system(size: 11)).foregroundStyle(.secondary)
