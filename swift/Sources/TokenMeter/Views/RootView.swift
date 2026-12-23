@@ -30,16 +30,18 @@ struct RootView: View {
 
     private var content: some View {
         VStack(spacing: 0) {
-            // 首页只有一层时间目录，工具在正文中平铺。
-            if view == .dashboard {
-                rangeBar.transition(.opacity)
-            }
             Group {
                 switch view {
                 case .dashboard:
                     OverviewView(
                         range: historyRange,
                         sources: sources,
+                        onSelectRange: { range in
+                            withAnimation(reduceMotion ? nil : .snappy(duration: 0.22)) {
+                                historyRange = range
+                            }
+                            ConfigStore.shared.overviewHistoryRangeDays = range.rawValue
+                        },
                         onOpenSource: { push(.source($0)) },
                         onOpenModel: { source, model in
                             push(.codingModel(source, model))
@@ -50,41 +52,39 @@ struct RootView: View {
                     .transition(.opacity)
                 case .source(let provider):
                     let back = { push(.dashboard) }
-                    switch provider {
+                    Group {
+                        switch provider {
                         case .deepseek:
                             DashboardView(
                                 onBack: back,
                                 onSettings: { push(.settings) },
                                 onDetail: { key in push(.detail(key)) })
-                                .transition(.opacity)
                         case .claude:
                             ClaudeView(onBack: back, onSettings: { push(.settings) })
-                                .transition(.opacity)
                         case .codex:
                             CodexView(onBack: back, onSettings: { push(.settings) })
-                                .transition(.opacity)
                         case .kimi:
                             KimiView(onBack: back, onSettings: { push(.settings) })
-                                .transition(.opacity)
                         case .opencode:
                             OpenCodeView(onBack: back, onSettings: { push(.settings) })
-                                .transition(.opacity)
                         case .gemini:
                             GeminiView(onBack: back, onSettings: { push(.settings) })
-                                .transition(.opacity)
                         case .antigravity:
                             AntigravityView(onBack: back, onSettings: { push(.settings) })
-                                .transition(.opacity)
                         case .copilot:
                             CopilotView(onBack: back, onSettings: { push(.settings) })
-                                .transition(.opacity)
                         case .qwen:
                             QwenCodeView(onBack: back, onSettings: { push(.settings) })
-                                .transition(.opacity)
                         case .cursor:
                             CursorView(onBack: back, onSettings: { push(.settings) })
-                                .transition(.opacity)
+                        }
                     }
+                    .environment(\.sourceSwitcher, SourceSwitcherContext(
+                        current: provider,
+                        available: sources,
+                        onSelect: { push(.source($0)) }
+                    ))
+                    .transition(.opacity)
                 case .settings:
                     SettingsView(
                         onBack: returnFromSettings
@@ -112,7 +112,7 @@ struct RootView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .frame(width: Theme.panelWidth, height: Theme.panelHeight, alignment: .top)
-        .background(Color(nsColor: .controlBackgroundColor))
+        .background(PopoverBackdropView())
         .environmentObject(historyReader)
         .task(id: state.historyRevision) {
             historyReader.requireRevision(state.historyRevision)
@@ -164,34 +164,5 @@ struct RootView: View {
         withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) {
             navigation.leaveSettings(enabledProviders: Set(sources))
         }
-    }
-
-    private var rangeBar: some View {
-        HStack(spacing: 6) {
-            ForEach(UsageHistoryRange.allCases) { range in
-                Button {
-                    historyRange = range
-                    ConfigStore.shared.overviewHistoryRangeDays = range.rawValue
-                } label: {
-                    // 选中态用品牌蓝文字 + 软底色胶囊，而不是白字实心蓝：
-                    // 时间切换是控件不是数据，不该比下方的大数字更抢眼。
-                    Text(range.tabTitle)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(historyRange == range ? Theme.brand : Color.secondary)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 6)
-                        .background(
-                            historyRange == range ? Theme.brand.opacity(0.14) : Color.clear,
-                            in: Capsule()
-                        )
-                }
-                .buttonStyle(.borderless)
-                .accessibilityValue(historyRange == range ? "已选择" : "未选择")
-                .accessibilityAddTraits(historyRange == range ? .isSelected : [])
-                .accessibilityIdentifier("TokenMeter.Range.\(range.tabTitle)")
-            }
-        }
-        .padding(.horizontal, 14)
-        .padding(.top, 12)
     }
 }

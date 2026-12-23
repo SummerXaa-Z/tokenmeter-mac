@@ -11,25 +11,22 @@ struct KimiView: View {
     var onSettings: () -> Void
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 10) {
-                header
-                ScopedSourceUsageCard(source: .kimi)
-                SourceCollectionContent(cache: state.kimi, emptyMessage: "未找到 Kimi Code 本地数据") { result in
-                    if usageRange == nil { todayCard(result) }
-                    if usageRange != .day { hoursCard(result) }
-                    weekChartCard(result)
-                    if usageRange == nil { modelsCard(result) }
-                    SourceRecentActivityCard(source: .kimi, kimi: result, range: usageRange ?? .week)
-                    privacyCard
-                }
-                SourceAPICostCard(source: .kimi, liveDayModels: state.kimi.result?.dayModels)
-                SourceWeekCompareCard(source: .kimi)
-                Spacer(minLength: 0)
+        SourceDashboardPage {
+            header
+        } content: {
+            ScopedSourceUsageCard(source: .kimi)
+            SourceCollectionContent(cache: state.kimi, emptyMessage: "未找到 Kimi Code 本地数据") { result in
+                if usageRange == nil { todayCard(result) }
+                if usageRange != .day { hoursCard(result) }
+                weekChartCard(result)
+                if usageRange == nil { modelsCard(result) }
+                SourceRecentActivityCard(source: .kimi, kimi: result, range: usageRange ?? .week)
+                privacyCard
             }
-            .padding(14)
+            SourceAPICostCard(source: .kimi, liveDayModels: state.kimi.result?.dayModels)
+            SourceWeekCompareCard(source: .kimi)
+            Spacer(minLength: 0)
         }
-        .scrollIndicators(.hidden)
         .task { await state.loadKimi() }
     }
 

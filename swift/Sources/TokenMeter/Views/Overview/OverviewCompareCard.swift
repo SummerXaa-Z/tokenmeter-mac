@@ -10,6 +10,7 @@ struct OverviewCompareCard: View {
     @State private var period: PeriodCompare.Period = .week
     // 渲染夹具:注入固定的导出反馈文案(保存面板无法离屏模拟)
     var previewExportStatus: String? = nil
+    var embeddedInCard: Bool = false
     // 导出完成后的行内反馈(「已导出 <文件名> · 时刻」)
     @State private var exportStatus: String?
 
@@ -19,51 +20,56 @@ struct OverviewCompareCard: View {
         let rows = PeriodCompare.rows(this: compare.this, last: compare.last)
         let thisTotal = compare.this.values.reduce(0, +)
         let lastTotal = compare.last.values.reduce(0, +)
-        return Card {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Label("\(period.title)（全部 Coding 来源）", systemImage: "arrow.up.arrow.down")
-                        .font(.system(size: 12, weight: .semibold))
-                    Spacer()
-                    DashboardExportButton(
-                        help: "导出当前周期环比 CSV（合计与各来源本期/上期/环比）",
-                        disabled: rows.isEmpty || !historyReader.canUseSnapshot
-                    ) {
-                        exportCSV(compare: compare)
-                    }
-                    .accessibilityLabel("导出环比 CSV")
+        let content = VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label("\(period.title)（全部 Coding 来源）", systemImage: "arrow.up.arrow.down")
+                    .font(.system(size: 12, weight: .semibold))
+                Spacer()
+                DashboardExportButton(
+                    help: "导出当前周期环比 CSV（合计与各来源本期/上期/环比）",
+                    disabled: rows.isEmpty || !historyReader.canUseSnapshot
+                ) {
+                    exportCSV(compare: compare)
                 }
-                HStack {
-                    Picker("周期", selection: $period) {
-                        Text("周").tag(PeriodCompare.Period.week)
-                        Text("近7天").tag(PeriodCompare.Period.rolling7)
-                        Text("月").tag(PeriodCompare.Period.month)
-                    }
-                    .pickerStyle(.segmented)
-                    .controlSize(.small)
-                    .labelsHidden()
-                    .frame(width: 176)
-                    Spacer()
+                .accessibilityLabel("导出环比 CSV")
+            }
+            HStack {
+                Picker("周期", selection: $period) {
+                    Text("周").tag(PeriodCompare.Period.week)
+                    Text("近7天").tag(PeriodCompare.Period.rolling7)
+                    Text("月").tag(PeriodCompare.Period.month)
                 }
-                if rows.isEmpty {
-                    Text("本周期与上一周期暂无 Coding 用量记录")
-                        .font(.system(size: 11)).foregroundStyle(.secondary)
-                } else {
+                .pickerStyle(.segmented)
+                .controlSize(.small)
+                .labelsHidden()
+                .frame(width: 176)
+                Spacer()
+            }
+            if rows.isEmpty {
+                Text("本周期与上一周期暂无 Coding 用量记录")
+                    .font(.system(size: 11)).foregroundStyle(.secondary)
+            } else {
+                compareRow(
+                    name: "合计", color: nil,
+                    this: thisTotal, last: lastTotal, emphasized: true)
+                ForEach(rows, id: \.source) { row in
                     compareRow(
-                        name: "合计", color: nil,
-                        this: thisTotal, last: lastTotal, emphasized: true)
-                    ForEach(rows, id: \.source) { row in
-                        compareRow(
-                            name: row.source.overviewName,
-                            color: row.source.overviewColor,
-                            this: row.this, last: row.last, emphasized: false)
-                    }
-                    Text("\(period.footnote)；DeepSeek 平台账户不计入。")
-                        .font(Theme.footnoteFont).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    // 导出反馈行:保存面板点完「存储」后卡内可见落盘结果
-                    ExportFeedbackLine(status: exportStatus ?? previewExportStatus)
+                        name: row.source.overviewName,
+                        color: row.source.overviewColor,
+                        this: row.this, last: row.last, emphasized: false)
                 }
+                Text("\(period.footnote)；DeepSeek 平台账户不计入。")
+                    .font(Theme.footnoteFont).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                // 导出反馈行:保存面板点完「存储」后卡内可见落盘结果
+                ExportFeedbackLine(status: exportStatus ?? previewExportStatus)
+            }
+        }
+        return Group {
+            if embeddedInCard {
+                content.padding(.top, 8)
+            } else {
+                Card { content }
             }
         }
     }

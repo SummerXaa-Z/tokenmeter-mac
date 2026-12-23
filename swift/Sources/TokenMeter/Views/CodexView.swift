@@ -11,37 +11,34 @@ struct CodexView: View {
     var onSettings: () -> Void
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 10) {
-                header
-                ScopedSourceUsageCard(source: .codex)
-                if let error = state.codex.error {
-                    SourceReadFailureCard(message: error, showingLastGood: state.codex.result != nil)
-                }
-                if !state.codexAllRateLimits.isEmpty {
-                    ForEach(state.codexAllRateLimits, id: \.limitId) { rateLimitCard($0) }
-                } else if state.codex.result != nil || state.codexLiveQuotaEnabled {
-                    rateLimitCard(nil)
-                }
-                if let r = state.codex.result {
-                    if usageRange == nil { todayCard(r) }
-                    if usageRange != .day { hoursCard(r) }
-                    weekChartCard(r)
-                    if usageRange == nil { modelCard(r) }
-                    projectCard(r)
-                    SourceRecentActivityCard(source: .codex, codex: r, range: usageRange ?? .week)
-                } else if state.codex.loading {
-                    SourceStateView(loading: true, message: "正在读取…")
-                } else if state.codex.error == nil {
-                    SourceStateView(message: "未找到 Codex 本地数据（~/.codex/sessions）")
-                }
-                SourceAPICostCard(source: .codex, liveDayModels: state.codex.result?.dayModels)
-                SourceWeekCompareCard(source: .codex)
-                Spacer(minLength: 0)
+        SourceDashboardPage {
+            header
+        } content: {
+            ScopedSourceUsageCard(source: .codex)
+            if let error = state.codex.error {
+                SourceReadFailureCard(message: error, showingLastGood: state.codex.result != nil)
             }
-            .padding(14)
+            if !state.codexAllRateLimits.isEmpty {
+                ForEach(state.codexAllRateLimits, id: \.limitId) { rateLimitCard($0) }
+            } else if state.codex.result != nil || state.codexLiveQuotaEnabled {
+                rateLimitCard(nil)
+            }
+            if let r = state.codex.result {
+                if usageRange == nil { todayCard(r) }
+                if usageRange != .day { hoursCard(r) }
+                weekChartCard(r)
+                if usageRange == nil { modelCard(r) }
+                projectCard(r)
+                SourceRecentActivityCard(source: .codex, codex: r, range: usageRange ?? .week)
+            } else if state.codex.loading {
+                SourceStateView(loading: true, message: "正在读取…")
+            } else if state.codex.error == nil {
+                SourceStateView(message: "未找到 Codex 本地数据（~/.codex/sessions）")
+            }
+            SourceAPICostCard(source: .codex, liveDayModels: state.codex.result?.dayModels)
+            SourceWeekCompareCard(source: .codex)
+            Spacer(minLength: 0)
         }
-        .scrollIndicators(.hidden)
         // 命中缓存则秒回，过期才重扫
         .task { await state.loadCodex() }
     }

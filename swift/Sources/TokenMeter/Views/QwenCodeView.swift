@@ -10,26 +10,23 @@ struct QwenCodeView: View {
     var onSettings: () -> Void
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 10) {
-                header
-                ScopedSourceUsageCard(source: .qwen)
-                SourceCollectionContent(
-                    cache: state.qwen, emptyMessage: "未找到用量摘要。\(QwenCodeUsageError.missingSummaryHint)"
-                ) { result in
-                    if usageRange == nil { todayCard(result) }
-                    if usageRange != .day { hourlyCard(result) }
-                    weekCard(result)
-                    if usageRange == nil { modelsCard(result) }
-                    privacyCard
-                }
-                SourceAPICostCard(source: .qwen, liveDayModels: state.qwen.result?.dayModels)
-                SourceWeekCompareCard(source: .qwen)
-                Spacer(minLength: 0)
+        SourceDashboardPage {
+            header
+        } content: {
+            ScopedSourceUsageCard(source: .qwen)
+            SourceCollectionContent(
+                cache: state.qwen, emptyMessage: "未找到用量摘要。\(QwenCodeUsageError.missingSummaryHint)"
+            ) { result in
+                if usageRange == nil { todayCard(result) }
+                if usageRange != .day { hourlyCard(result) }
+                weekCard(result)
+                if usageRange == nil { modelsCard(result) }
+                privacyCard
             }
-            .padding(14)
+            SourceAPICostCard(source: .qwen, liveDayModels: state.qwen.result?.dayModels)
+            SourceWeekCompareCard(source: .qwen)
+            Spacer(minLength: 0)
         }
-        .scrollIndicators(.hidden)
         .task { await state.loadQwen() }
     }
 

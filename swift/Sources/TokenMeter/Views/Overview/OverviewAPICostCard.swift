@@ -9,63 +9,71 @@ struct OverviewAPICostCard: View {
     // 回本走势:近 13 个完整周逐周倍数;空则不画
     var roiCurve: [SubscriptionROICurve.WeekPoint] = []
     var coverageNote: String? = nil
+    var embeddedInCard: Bool = false
 
     var body: some View {
         let coverage = summary.coverage ?? 0
-        OverviewSection {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Label("\(range.scopeTitle) API 等价参考", systemImage: "dollarsign.circle")
-                        .font(.system(size: 12, weight: .semibold))
-                    Spacer()
-                    if range.fixedDayCount != nil {
-                        Text("上期对比")
-                            .font(.system(size: 10)).foregroundStyle(.tertiary)
-                    }
-                }
-                HStack(spacing: 6) {
-                    Text(summary.formattedPricedTotal(unpriced: "暂无参考价"))
-                        .font(.system(size: 16, weight: .bold, design: .rounded))
-                        .foregroundStyle(Theme.brand)
-                    if let prior = priorSummary {
-                        Text(priorLabel(prior))
-                            .font(.system(size: 11)).foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    if let prior = priorSummary {
-                        ChangeBadge(change: summary.changeCompared(to: prior))
-                    }
-                }
-                HStack {
-                    Text("价格覆盖").font(.system(size: 11)).foregroundStyle(.secondary)
-                    Spacer()
-                    Text("\(Int((coverage * 100).rounded()))% · \(Fmt.tokensShort(summary.matchedTokens)) tokens")
-                        .font(.system(size: 11, weight: .medium, design: .rounded))
-                        .foregroundStyle(.secondary)
-                }
-                QuotaBar(progress: coverage, tint: coverage >= 0.95 ? Theme.hit : .orange)
-
-                if !topAmounts.isEmpty {
-                    ForEach(Array(topAmounts.enumerated()), id: \.element.id) { index, amount in
-                        amountRow(rank: index + 1, amount: amount)
-                    }
-                }
-                UnpricedModelsNote(names: summary.unpricedModels)
-                if let conversionNote {
-                    Text(conversionNote)
-                        .font(.system(size: 11)).foregroundStyle(.secondary)
-                }
-
-                Divider()
-                subscriptionSection
-
-                Text(pricingPolicyText)
-                    .font(.system(size: 10)).foregroundStyle(.tertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let coverageNote {
-                    Text(coverageNote)
+        let content = VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label("\(range.scopeTitle) API 等价参考", systemImage: "dollarsign.circle")
+                    .font(.system(size: 12, weight: .semibold))
+                Spacer()
+                if range.fixedDayCount != nil {
+                    Text("上期对比")
                         .font(.system(size: 10)).foregroundStyle(.tertiary)
                 }
+            }
+            HStack(spacing: 6) {
+                Text(summary.formattedPricedTotal(unpriced: "暂无参考价"))
+                    .font(.system(size: 16, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.brand)
+                if let prior = priorSummary {
+                    Text(priorLabel(prior))
+                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                }
+                Spacer()
+                if let prior = priorSummary {
+                    ChangeBadge(change: summary.changeCompared(to: prior))
+                }
+            }
+            HStack {
+                Text("价格覆盖").font(.system(size: 11)).foregroundStyle(.secondary)
+                Spacer()
+                Text("\(Int((coverage * 100).rounded()))% · \(Fmt.tokensShort(summary.matchedTokens)) tokens")
+                    .font(.system(size: 11, weight: .medium, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+            QuotaBar(progress: coverage, tint: coverage >= 0.95 ? Theme.hit : .orange)
+
+            if !topAmounts.isEmpty {
+                ForEach(Array(topAmounts.enumerated()), id: \.element.id) { index, amount in
+                    amountRow(rank: index + 1, amount: amount)
+                }
+            }
+            UnpricedModelsNote(names: summary.unpricedModels)
+            if let conversionNote {
+                Text(conversionNote)
+                    .font(.system(size: 11)).foregroundStyle(.secondary)
+            }
+
+            Divider()
+            subscriptionSection
+
+            Text(pricingPolicyText)
+                .font(.system(size: 10)).foregroundStyle(.tertiary)
+                .fixedSize(horizontal: false, vertical: true)
+            if let coverageNote {
+                Text(coverageNote)
+                    .font(.system(size: 10)).foregroundStyle(.tertiary)
+            }
+        }
+        Group {
+            if embeddedInCard {
+                content.padding(.top, 8)
+            } else {
+                OverviewSection { content }
             }
         }
     }

@@ -365,8 +365,11 @@ struct OverviewRankingsCard: View {
         let total = values.values.compactMap { $0 }.reduce(0, +)
         OverviewSection {
             VStack(alignment: .leading, spacing: 9) {
-                Label("模型与 Skills", systemImage: "list.number")
-                    .font(.system(size: 12, weight: .semibold))
+                HStack(spacing: 8) {
+                    SectionIconBadge(icon: "list.number", color: Theme.brand, size: 22, iconSize: 11)
+                    Text("模型与 Skills")
+                        .font(Theme.cardTitleFont)
+                }
 
                 HStack {
                     Text("模型榜").font(.system(size: 11, weight: .semibold))
@@ -442,6 +445,7 @@ struct OverviewRankingsCard: View {
                             )
                         }
                         .buttonStyle(.borderless)
+                        .accessibilityIdentifier("TokenMeter.Rankings.ModelRow.\(entry.source.rawValue).\(entry.model)")
                         .help("查看该模型明细与 API 等价走势（7|30|90 天可切）")
                         .onHover { hovering in
                             if hovering {
@@ -719,10 +723,10 @@ struct OverviewRankingsCard: View {
                 if showsSource { sourceBadge(source) }
                 Spacer(minLength: 4)
                 Text(value.map { activeSort == .usd ? Fmt.usd($0) : Fmt.tokensShort(Int($0)) } ?? "—")
-                    .font(Theme.detailFont).foregroundStyle(.secondary)
+                    .font(Theme.detailFont).monospacedDigit().foregroundStyle(.secondary)
                     .fixedSize()
                 Text(share.map { "\(Int(($0 * 100).rounded()))%" } ?? "—")
-                    .font(Theme.rowTitleFont).frame(width: 35, alignment: .trailing)
+                    .font(Theme.rowTitleFont).monospacedDigit().frame(width: 35, alignment: .trailing)
             }
             HStack(spacing: 10) {
                 if let share {
@@ -771,9 +775,9 @@ struct OverviewRankingsCard: View {
                 Text(entry.name).font(.system(size: 11, weight: .medium)).lineLimit(1)
                 Spacer(minLength: 4)
                 Text("\(Fmt.int(entry.invocationCount))次")
-                    .font(Theme.detailFont).foregroundStyle(.secondary).fixedSize()
+                    .font(Theme.detailFont).monospacedDigit().foregroundStyle(.secondary).fixedSize()
                 Text("\(Int((entry.share * 100).rounded()))%")
-                    .font(Theme.rowTitleFont).frame(width: 35, alignment: .trailing)
+                    .font(Theme.rowTitleFont).monospacedDigit().frame(width: 35, alignment: .trailing)
               }
               .frame(minHeight: Theme.minimumControlSize)
               .contentShape(Rectangle())
@@ -848,8 +852,8 @@ private struct ModelSparkline: View {
             ForEach(Array(OverviewRankingsCard.sparklineBars(
                 values: values, width: 44, height: 14
             ).enumerated()), id: \.offset) { index, rect in
-                Rectangle()
-                    .fill(color.opacity(active == index ? 1.0 : 0.65))
+                RoundedRectangle(cornerRadius: 1)
+                    .fill(color.opacity(active == index ? 1.0 : 0.68))
                     .frame(width: rect.width, height: rect.height)
                     .offset(x: rect.minX, y: 0)
             }

@@ -19,6 +19,7 @@ struct OverviewUsageCard: View {
     var history: [HistoryStore.DayPoint] = []
     var participants: Set<HistorySource> = []
     var collectionStatuses: [OverviewSourceCollectionStatus] = []
+    @Environment(\.colorScheme) private var colorScheme
 
     /// 近 7 天日均与样本天数:分母是滚动窗与本机留存的交集天数——新装机
     /// 首周不足 7 天时按实际天数折日均(与配额节奏 sampleDays 同纪律),
@@ -52,36 +53,52 @@ struct OverviewUsageCard: View {
     }
 
     var body: some View {
-        OverviewSection {
+        OverviewSection(accentGlow: Theme.brand) {
             VStack(alignment: .leading, spacing: 0) {
-                Label("\(range.scopeTitle) AI Coding 用量", systemImage: "calendar")
-                    .font(.system(size: 12, weight: .semibold))
-                HStack(alignment: .top, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 2) {
-                    Text(OverviewSourceCollectionStatus.totalIsUnknown(
-                        snapshot.periodTotal, statuses: collectionStatuses
-                    ) ? "—" : Fmt.tokensShort(snapshot.periodTotal))
-                        .font(Theme.heroFont)
+                HStack(spacing: 8) {
+                    SectionIconBadge(icon: "sparkles.rectangle.stack", color: Theme.brand, size: 22, iconSize: 11)
+                    Text("\(range.scopeTitle) AI Coding 用量")
+                        .font(Theme.cardTitleFont)
                         .foregroundStyle(.primary)
-                    Text("tokens")
+                    Spacer(minLength: 4)
+                    Text(snapshot.apiReferenceCost.coverage.map { "价格覆盖 \(Int(($0 * 100).rounded()))%" } ?? "暂无参考价")
                         .font(Theme.footnoteFont)
                         .foregroundStyle(.secondary)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(
+                            Theme.insetFill(for: colorScheme),
+                            in: Capsule()
+                        )
+                }
+                HStack(alignment: .bottom, spacing: 12) {
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        Text(OverviewSourceCollectionStatus.totalIsUnknown(
+                            snapshot.periodTotal, statuses: collectionStatuses
+                        ) ? "—" : Fmt.tokensShort(snapshot.periodTotal))
+                            .font(Theme.heroFont)
+                            .monospacedDigit()
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                        Text("tokens")
+                            .font(Theme.detailFont)
+                            .foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 8)
-                    VStack(alignment: .trailing, spacing: 3) {
+                    VStack(alignment: .trailing, spacing: 2) {
                         Text("API 等价参考")
-                            .font(Theme.detailFont).foregroundStyle(.secondary)
+                            .font(Theme.footnoteFont).foregroundStyle(.secondary)
                         Text(Self.referenceAmountText(for: snapshot.apiReferenceCost))
                             .font(.system(size: 20, weight: .bold, design: .rounded))
+                            .monospacedDigit()
                             .foregroundStyle(Theme.codex)
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
-                        Text(snapshot.apiReferenceCost.coverage.map { "明细价格覆盖 \(Int(($0 * 100).rounded()))%" } ?? "暂无参考价")
-                            .font(Theme.footnoteFont).foregroundStyle(.secondary)
                     }
                     .help("按模型 Token 和参考单价估算，不是实际账单。缺价模型不计入金额；详情可查看价格来源和订阅费用。")
                 }
-                .padding(.top, 5)
+                .padding(.top, 8)
                 if let note = snapshot.modelCoverageNote {
                     Text(note).font(Theme.footnoteFont).foregroundStyle(.secondary)
                         .padding(.top, 5)
@@ -91,15 +108,16 @@ struct OverviewUsageCard: View {
                 let weekAverage = Self.rollingWeekAverage(
                     history: history, participants: participants)
                 if range == .day, weekAverage.average > 0 {
-                    HStack(spacing: 5) {
+                    HStack(spacing: 6) {
                         Text("近 \(weekAverage.days) 天日均 \(Fmt.tokensShort(weekAverage.average))")
                             .font(Theme.detailFont)
+                            .monospacedDigit()
                             .foregroundStyle(.secondary)
                         ChangeBadge(
                             change: PeriodCompare.change(
                                 this: snapshot.periodTotal, last: weekAverage.average))
                     }
-                    .padding(.top, 2)
+                    .padding(.top, 6)
                 }
                 if let coverage = range.localCoverageText(
                     historyStartDate: snapshot.historyStartDate,
@@ -108,7 +126,7 @@ struct OverviewUsageCard: View {
                     Text(coverage)
                         .font(Theme.footnoteFont)
                         .foregroundStyle(.secondary)
-                        .padding(.top, 2)
+                        .padding(.top, 4)
                 }
                 if let message = OverviewSourceCollectionStatus.message(
                     total: snapshot.periodTotal, statuses: collectionStatuses,
@@ -118,33 +136,95 @@ struct OverviewUsageCard: View {
                         .font(.system(size: 11))
                         .foregroundStyle(collectionStatuses.contains { $0.phase == .failed }
                             ? Color.orange : Color.secondary)
-                        .padding(.top, 4)
+                        .padding(.top, 5)
                 }
                 if let rate = snapshot.profile.cacheHitRate {
-                    QuotaBar(progress: rate, tint: Theme.codex)
-                        .padding(.top, 10)
-                    HStack {
-                        Text("缓存 \(Fmt.tokensShort(snapshot.profile.cachedInputTokens))")
-                        Spacer()
-                        Text("非缓存输入 \(Fmt.tokensShort(snapshot.profile.nonCachedInputTokens))")
-                        Spacer()
-                        Text("复用 \(Int((rate * 100).rounded()))%")
+                    VStack(spacing: 5) {
+                        QuotaBar(progress: rate, tint: Theme.codex)
+                        HStack {
+                            Text("缓存 \(Fmt.tokensShort(snapshot.profile.cachedInputTokens))")
+                            Spacer()
+                            Text("非缓存输入 \(Fmt.tokensShort(snapshot.profile.nonCachedInputTokens))")
+                            Spacer()
+                            Text("复用 \(Int((rate * 100).rounded()))%")
+                                .fontWeight(.semibold)
+                                .foregroundStyle(rate > 0 ? Theme.codex : .secondary)
+                        }
+                        .font(Theme.footnoteFont)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
                     }
-                    .font(Theme.footnoteFont).foregroundStyle(.secondary)
-                    .padding(.top, 5)
+                    .padding(.top, 10)
                     .help("按有模型明细的输入 Token 计算，不含 Cursor；不是全部 Token 的缓存占比。")
                 }
                 if !entries.isEmpty {
-                    Divider().opacity(0.35).padding(.top, 8)
+                    Divider().opacity(0.32).padding(.top, 10)
                 }
                 sourceRows(attentionEntries)
                 if !otherEntries.isEmpty {
-                    DisclosureGroup("来源用量 · \(otherEntries.count) 个工具") {
-                        sourceRows(otherEntries)
-                    }
-                    .font(Theme.detailFont)
-                    .padding(.top, 8)
+                    quickSourceStrip(otherEntries)
+                        .padding(.top, 9)
                 }
+            }
+        }
+    }
+
+    /// 活跃工具快切胶囊：借鉴 Syrtis / CodexBar，在首页 Hero 卡内直接给出直达各来源页的一键入口，
+    /// 无需先展开折叠区；同时保留悬停详情与完整比例条明细折叠。
+    @ViewBuilder
+    private func quickSourceStrip(_ items: [OverviewToolEntry]) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            WrappingHStack(spacing: 6, rowSpacing: 6) {
+                ForEach(items) { entry in
+                    Button { onOpen(entry.provider) } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: entry.provider.overviewIcon)
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .foregroundStyle(entry.provider.overviewColor)
+                            Text(entry.provider.rawValue)
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                            if entry.running == true {
+                                Circle()
+                                    .fill(Color.green)
+                                    .frame(width: 5, height: 5)
+                            }
+                            if let tokens = entry.tokens {
+                                Text(Fmt.tokensShort(tokens))
+                                    .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                                    .monospacedDigit()
+                                    .foregroundStyle(entry.provider.overviewColor)
+                            }
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 8.5, weight: .bold))
+                                .foregroundStyle(.tertiary)
+                        }
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 5)
+                        .background(
+                            entry.provider.overviewColor.opacity(colorScheme == .dark ? 0.14 : 0.08),
+                            in: Capsule()
+                        )
+                        .overlay(
+                            Capsule().strokeBorder(
+                                entry.provider.overviewColor.opacity(colorScheme == .dark ? 0.28 : 0.18),
+                                lineWidth: 0.5
+                            )
+                        )
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.borderless)
+                    .help("\(entry.provider.rawValue) · \(entry.detail)")
+                    .accessibilityIdentifier("TokenMeter.Source.\(entry.provider.rawValue)")
+                }
+            }
+            if items.count > 1 {
+                DisclosureGroup("来源占比与会话详情（\(items.count)）") {
+                    sourceRows(items, attachAccessibilityID: false)
+                }
+                .font(Theme.footnoteFont)
+                .foregroundStyle(.secondary)
             }
         }
     }
@@ -161,15 +241,17 @@ struct OverviewUsageCard: View {
         entries.filter { entry in !attentionEntries.contains { $0.id == entry.id } }
     }
 
-    private func sourceRows(_ items: [OverviewToolEntry]) -> some View {
+    private func sourceRows(_ items: [OverviewToolEntry], attachAccessibilityID: Bool = true) -> some View {
         ForEach(Array(items.enumerated()), id: \.element.id) { index, entry in
-            if index > 0 { Divider().opacity(0.35) }
-            Button { onOpen(entry.provider) } label: {
+            if index > 0 { Divider().opacity(0.32) }
+            let row = Button { onOpen(entry.provider) } label: {
                 HStack(spacing: 9) {
-                    Image(systemName: entry.provider.overviewIcon)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(entry.provider.overviewColor)
-                        .frame(width: 20)
+                    SectionIconBadge(
+                        icon: entry.provider.overviewIcon,
+                        color: entry.provider.overviewColor,
+                        size: 22,
+                        iconSize: 11
+                    )
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 5) {
                             Text(entry.provider.rawValue)
@@ -189,21 +271,26 @@ struct OverviewUsageCard: View {
                     if let tokens = entry.tokens {
                         QuotaBar(progress: snapshot.periodTotal > 0 ? Double(tokens) / Double(snapshot.periodTotal) : 0,
                                  tint: entry.provider.overviewColor)
-                            .frame(width: 62)
+                            .frame(width: 60)
                         Text(Fmt.tokensShort(tokens))
                             .font(.system(size: 11, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
                             .foregroundStyle(entry.provider.overviewColor)
                     }
                     Image(systemName: "chevron.right")
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(.tertiary)
                 }
-                .padding(.vertical, 7)
+                .padding(.vertical, 6)
                 .contentShape(Rectangle())
                 .hoverHighlight()
             }
             .buttonStyle(.borderless)
-            .accessibilityIdentifier("TokenMeter.Source.\(entry.provider.rawValue)")
+            if attachAccessibilityID {
+                row.accessibilityIdentifier("TokenMeter.Source.\(entry.provider.rawValue)")
+            } else {
+                row
+            }
         }
     }
 }

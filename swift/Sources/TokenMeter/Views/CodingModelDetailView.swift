@@ -73,23 +73,20 @@ struct CodingModelDetailView: View {
 
     var body: some View {
         let s = summary(for: span)
-        return ScrollView {
-            VStack(spacing: 12) {
-                header
-                statsCard(s)
-                if let s {
-                    breakdownCard(s)
-                    trendCard(s)
-                } else {
-                    ChartHover.emptyState(
-                        message: "\(span.scopeTitle)暂无该模型明细",
-                        hint: span == .all ? "尚无本机留存；返回总览刷新来源数据" : "可切换上方范围查看更早记录")
-                }
-                Spacer(minLength: 0)
+        return SourceDashboardPage(spacing: 12) {
+            header
+        } content: {
+            statsCard(s)
+            if let s {
+                breakdownCard(s)
+                trendCard(s)
+            } else {
+                ChartHover.emptyState(
+                    message: "\(span.scopeTitle)暂无该模型明细",
+                    hint: span == .all ? "尚无本机留存；返回总览刷新来源数据" : "可切换上方范围查看更早记录")
             }
-            .padding(14)
+            Spacer(minLength: 0)
         }
-        .scrollIndicators(.hidden)
         .onChange(of: span) { _, _ in hoverDate = nil; exportStatus = nil }
     }
 

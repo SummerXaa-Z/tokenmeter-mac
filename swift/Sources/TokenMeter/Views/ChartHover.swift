@@ -12,15 +12,18 @@ struct ChartHoverCaption: View {
     let parts: [(name: String, value: Int, color: Color)]
     // 该桶的 API 等价金额文本(如 "$12.34")；无金额数据的图表不传
     var amountText: String? = nil
+    // 多系列图表的说明区预留第二行分量高度：悬停在零值日或单来源图例时
+    // 不回缩高度，避免下方图表/图例跳动并触发悬停-重排振荡循环。
+    var reservePartsLine: Bool = false
 
     var body: some View {
         let top = ChartHover.topParts(parts)
         return VStack(alignment: .leading, spacing: 4) {
             WrappingHStack {
                 Text(label).font(Theme.rowTitleFont).foregroundStyle(.secondary)
-                Text(Fmt.tokensShort(total)).font(Theme.rowTitleFont)
+                Text(Fmt.tokensShort(total)).font(Theme.rowTitleFont).monospacedDigit()
                 if let amountText {
-                    Text(amountText).font(Theme.detailFont).foregroundStyle(.secondary)
+                    Text(amountText).font(Theme.detailFont).monospacedDigit().foregroundStyle(.secondary)
                 }
             }
             if !top.visible.isEmpty {
@@ -30,7 +33,7 @@ struct ChartHoverCaption: View {
                             Circle().fill(part.color).frame(width: 4, height: 4)
                             Text("\(part.name) \(Fmt.tokensShort(part.value))")
                         }
-                        .font(Theme.detailFont).foregroundStyle(.secondary)
+                        .font(Theme.detailFont).monospacedDigit().foregroundStyle(.secondary)
                     }
                     if top.overflowCount > 0 {
                         Text("+\(top.overflowCount) 项").font(Theme.detailFont).foregroundStyle(.secondary)
@@ -39,7 +42,7 @@ struct ChartHoverCaption: View {
             }
         }
         .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity, minHeight: 14, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: reservePartsLine ? 32 : 14, alignment: .topLeading)
     }
 }
 
@@ -92,7 +95,8 @@ enum ChartHover {
         if let active = buckets.first(where: { $0.label == hover }) ?? buckets.last {
             ChartHoverCaption(
                 label: active.label, total: active.total, parts: active.parts,
-                amountText: amountFor?(active.label))
+                amountText: amountFor?(active.label),
+                reservePartsLine: buckets.contains { !$0.parts.isEmpty })
         }
     }
 }

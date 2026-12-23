@@ -45,9 +45,10 @@ struct OverviewDeepSeekPlatformCard: View {
         OverviewSection {
             Button(action: onOpen) {
                 VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 7) {
-                        Label("DeepSeek 平台账户", systemImage: "creditcard")
-                            .font(.system(size: 12, weight: .semibold))
+                    HStack(spacing: 8) {
+                        SectionIconBadge(icon: "creditcard", color: Theme.brand, size: 22, iconSize: 11)
+                        Text("DeepSeek 平台账户")
+                            .font(Theme.cardTitleFont)
                         // 说明性徽章用中性灰，不与品牌蓝交互/数据元素争抢注意力
                         Text("不计入 Coding 合计")
                             .font(Theme.badgeFont)
@@ -60,10 +61,12 @@ struct OverviewDeepSeekPlatformCard: View {
                             .foregroundStyle(.tertiary)
                     }
 
-                    HStack(spacing: 0) {
-                        metric(tokens.map { Fmt.tokensShort($0) } ?? "—", "\(range.scopeTitle) API Token")
-                        metric(cost.map { Fmt.money($0) } ?? "—", "平台实际费用")
-                        metric(balanceText, "当前余额")
+                    InsetSurface(padding: 8) {
+                        HStack(spacing: 0) {
+                            metric(tokens.map { Fmt.tokensShort($0) } ?? "—", "\(range.scopeTitle) API Token")
+                            metric(cost.map { Fmt.money($0) } ?? "—", "平台实际费用")
+                            metric(balanceText, "当前余额")
+                        }
                     }
                     if let runway {
                         BalanceRunwayLine(runway: runway)
@@ -128,6 +131,7 @@ struct OverviewDeepSeekPlatformCard: View {
         VStack(spacing: 2) {
             Text(value)
                 .font(.system(size: 12, weight: .semibold, design: .rounded))
+                .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(10.0 / 12.0)
             Text(label)
@@ -193,9 +197,18 @@ struct OverviewSubscriptionQuotaCard: View {
 
     private func quotaContent(_ current: SubscriptionQuotaSnapshot) -> some View {
         OverviewSection {
-            VStack(alignment: .leading, spacing: 9) {
-                Label("订阅剩余量", systemImage: "fuelpump")
-                    .font(.system(size: 12, weight: .semibold))
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 8) {
+                    SectionIconBadge(icon: "fuelpump", color: Theme.codex, size: 22, iconSize: 11)
+                    Text("订阅剩余量")
+                        .font(Theme.cardTitleFont)
+                    Spacer(minLength: 4)
+                    if !current.groups.isEmpty {
+                        Text("\(current.groups.count) 组窗口")
+                            .font(Theme.footnoteFont)
+                            .foregroundStyle(.secondary)
+                    }
+                }
 
                 ForEach(Array(visibleStatuses.enumerated()), id: \.element.id) { index, status in
                     if index > 0 { Divider().opacity(0.35) }
@@ -280,21 +293,23 @@ struct OverviewSubscriptionQuotaCard: View {
 
     @ViewBuilder
     private func quotaGroup(_ group: SubscriptionQuotaGroup) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Image(systemName: icon(for: group.source))
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(color(for: group.source))
-                    .frame(width: 18)
+                SectionIconBadge(
+                    icon: icon(for: group.source),
+                    color: color(for: group.source),
+                    size: 22,
+                    iconSize: 11
+                )
                 Text(group.title)
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(Theme.rowTitleFont)
                 if let subtitle = group.subtitle {
                     Text(subtitle)
                         .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(color(for: group.source))
-                        .padding(.horizontal, 5)
+                        .padding(.horizontal, 6)
                         .padding(.vertical, 2)
-                        .background(color(for: group.source).opacity(0.1), in: Capsule())
+                        .background(color(for: group.source).opacity(0.12), in: Capsule())
                 }
                 Spacer()
             }
@@ -305,11 +320,13 @@ struct OverviewSubscriptionQuotaCard: View {
                      : "已检测到订阅，但当前没有可展示的额度窗口。")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
-                    .padding(.leading, 26)
+                    .padding(.leading, 30)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
-                ForEach(group.periods) { period in
-                    quotaPeriod(period, source: group.source)
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(group.periods) { period in
+                        quotaPeriod(period, source: group.source)
+                    }
                 }
             }
 
@@ -317,20 +334,20 @@ struct OverviewSubscriptionQuotaCard: View {
                 Text(extraUsageText(extra))
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
-                    .padding(.leading, 26)
+                    .padding(.leading, 30)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let observedAt = group.observedAt {
                 Text("数据截至 \(Self.observedFormatter.string(from: observedAt))")
                     .font(Theme.footnoteFont).foregroundStyle(.secondary)
-                    .padding(.leading, 26)
+                    .padding(.leading, 30)
                     .help("最近一次成功观测的时间，不代表此后用量未变化；窗口结束后需重新查询。")
             }
             if group.source == .kimiCode {
                 Text("Kimi Code 的 5 小时/周额度不代表会员月总额度；月额度需在 Kimi 订阅页查看。")
                     .font(Theme.footnoteFont)
                     .foregroundStyle(.secondary)
-                    .padding(.leading, 26)
+                    .padding(.leading, 30)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -347,13 +364,15 @@ struct OverviewSubscriptionQuotaCard: View {
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.secondary)
                 .frame(width: 42, alignment: .leading)
-            VStack(alignment: .leading, spacing: 3) {
+                .padding(.top, 1)
+            VStack(alignment: .leading, spacing: 4) {
                 let pace = period.pace
                 if let remaining = period.remainingPercent {
                     QuotaBar(
                         progress: remaining / 100,
                         tint: quotaColor(remaining, fallback: color(for: source)),
                         marker: pace?.evenPaceRemaining)
+                        .padding(.top, 2)
                 }
                 if let pace, pace.isAhead {
                     QuotaPaceLine(pace: pace)
@@ -371,13 +390,14 @@ struct OverviewSubscriptionQuotaCard: View {
             }
             .frame(maxWidth: .infinity)
             Text(period.remainingPercent.map { "\(Int($0.rounded()))%" } ?? "—")
-                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .font(.system(size: 12, weight: .bold, design: .rounded))
+                .monospacedDigit()
                 .foregroundStyle(period.remainingPercent.map {
                     quotaColor($0, fallback: color(for: source))
                 } ?? Color.secondary)
-                .frame(width: 36, alignment: .trailing)
+                .frame(width: 38, alignment: .trailing)
         }
-        .padding(.leading, 26)
+        .padding(.leading, 30)
     }
 
     private func icon(for source: SubscriptionQuotaSource) -> String {

@@ -9,25 +9,22 @@ struct GeminiView: View {
     var onSettings: () -> Void
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 10) {
-                header
-                ScopedSourceUsageCard(source: .gemini)
-                SourceCollectionContent(cache: state.gemini, emptyMessage: "未找到 Gemini CLI 本地数据") { result in
-                    if usageRange == nil { todayCard(result) }
-                    if usageRange != .day { hoursCard(result) }
-                    weekChartCard(result)
-                    if usageRange == nil { modelsCard(result) }
-                    SourceRecentActivityCard(source: .gemini, gemini: result, range: usageRange ?? .week)
-                    privacyCard
-                }
-                SourceAPICostCard(source: .gemini, liveDayModels: state.gemini.result?.dayModels)
-                SourceWeekCompareCard(source: .gemini)
-                Spacer(minLength: 0)
+        SourceDashboardPage {
+            header
+        } content: {
+            ScopedSourceUsageCard(source: .gemini)
+            SourceCollectionContent(cache: state.gemini, emptyMessage: "未找到 Gemini CLI 本地数据") { result in
+                if usageRange == nil { todayCard(result) }
+                if usageRange != .day { hoursCard(result) }
+                weekChartCard(result)
+                if usageRange == nil { modelsCard(result) }
+                SourceRecentActivityCard(source: .gemini, gemini: result, range: usageRange ?? .week)
+                privacyCard
             }
-            .padding(14)
+            SourceAPICostCard(source: .gemini, liveDayModels: state.gemini.result?.dayModels)
+            SourceWeekCompareCard(source: .gemini)
+            Spacer(minLength: 0)
         }
-        .scrollIndicators(.hidden)
         .task { await state.loadGemini() }
     }
 

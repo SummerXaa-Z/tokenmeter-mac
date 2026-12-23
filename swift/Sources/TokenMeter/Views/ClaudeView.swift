@@ -11,32 +11,29 @@ struct ClaudeView: View {
     var onSettings: () -> Void
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 10) {
-                header
-                ScopedSourceUsageCard(source: .claude)
-                if let error = state.claude.error {
-                    SourceReadFailureCard(message: error, showingLastGood: state.claude.result != nil)
-                }
-                if let r = state.claude.result {
-                    if usageRange == nil { todayCard(r) }
-                    if usageRange != .day { hoursCard(r) }
-                    weekChartCard(r)
-                    weekCompareCard(r)
-                    if usageRange == nil { modelCard(r) }
-                    projectCard(r)
-                    SourceRecentActivityCard(source: .claude, claude: r, range: usageRange ?? .week)
-                } else if state.claude.loading {
-                    SourceStateView(loading: true, message: "正在读取…")
-                } else if state.claude.error == nil {
-                    SourceStateView(message: "未找到 Claude 本地数据（~/.claude/projects）")
-                }
-                SourceAPICostCard(source: .claude, liveDayModels: state.claude.result?.dayModels)
-                Spacer(minLength: 0)
+        SourceDashboardPage {
+            header
+        } content: {
+            ScopedSourceUsageCard(source: .claude)
+            if let error = state.claude.error {
+                SourceReadFailureCard(message: error, showingLastGood: state.claude.result != nil)
             }
-            .padding(14)
+            if let r = state.claude.result {
+                if usageRange == nil { todayCard(r) }
+                if usageRange != .day { hoursCard(r) }
+                weekChartCard(r)
+                weekCompareCard(r)
+                if usageRange == nil { modelCard(r) }
+                projectCard(r)
+                SourceRecentActivityCard(source: .claude, claude: r, range: usageRange ?? .week)
+            } else if state.claude.loading {
+                SourceStateView(loading: true, message: "正在读取…")
+            } else if state.claude.error == nil {
+                SourceStateView(message: "未找到 Claude 本地数据（~/.claude/projects）")
+            }
+            SourceAPICostCard(source: .claude, liveDayModels: state.claude.result?.dayModels)
+            Spacer(minLength: 0)
         }
-        .scrollIndicators(.hidden)
         // 命中缓存则秒回，过期才重扫
         .task { await state.loadClaude() }
     }

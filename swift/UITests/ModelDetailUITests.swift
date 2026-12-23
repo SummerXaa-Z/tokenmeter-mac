@@ -164,6 +164,12 @@ final class StatusPopoverUITests: XCTestCase {
                 XCTAssertLessThanOrEqual(pickerFrame.maxX, contentMaxX, "菜单栏选择器右越界: \(pickerFrame)")
 
                 menubarPicker.click()
+                let tightestOption = app.menuItems["最紧绷额度"].firstMatch
+                XCTAssertTrue(tightestOption.waitForExistence(timeout: 5), app.debugDescription)
+                tightestOption.click()
+                XCTAssertEqual(menubarPicker.value as? String, "最紧绷额度")
+
+                menubarPicker.click()
                 let allOption = app.menuItems["全部"].firstMatch
                 XCTAssertTrue(allOption.waitForExistence(timeout: 5), app.debugDescription)
                 allOption.click()
@@ -199,7 +205,9 @@ final class StatusPopoverUITests: XCTestCase {
         XCTAssertLessThanOrEqual(modelSourceFilter.frame.maxX, contentMaxX)
 
         func rankingButton(containing text: String) -> XCUIElement {
-            popover.buttons.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+            popover.buttons.matching(
+                NSPredicate(format: "identifier BEGINSWITH 'TokenMeter.Rankings.ModelRow.' AND label CONTAINS %@", text)
+            ).firstMatch
         }
         XCTAssertTrue(rankingButton(containing: "5.6M").waitForExistence(timeout: 5), "未筛选时应包含 Codex 5.6M 行: \(app.debugDescription)")
         modelSourceFilter.click()
@@ -240,11 +248,8 @@ final class StatusPopoverUITests: XCTestCase {
         XCTAssertTrue(disclosure.waitForExistence(timeout: 5), "总览应包含近期请求与事件明细折叠区: \(app.debugDescription)")
         XCTAssertGreaterThanOrEqual(disclosure.frame.minY, scrollMinY, "折叠区未滚入可视区: \(disclosure.frame) vs \(scroll.frame)")
         XCTAssertLessThanOrEqual(disclosure.frame.maxY, scrollMaxY, "折叠区未滚入可视区: \(disclosure.frame) vs \(scroll.frame)")
-        // macOS SwiftUI DisclosureGroup 需点击左侧展开三角（内容左边距 14pt 处），点击文字中部不会触发展开
-        let chevronOffsetX = (scroll.frame.minX + 18) - disclosure.frame.minX
-        disclosure.coordinate(withNormalizedOffset: .zero)
-            .withOffset(CGVector(dx: chevronOffsetX, dy: disclosure.frame.height / 2))
-            .click()
+        // FullRowDisclosureStyle 支持点击整行文字中部直接展开，不再局限于左侧 13pt 三角
+        disclosure.click()
         let activityTitle = popover.staticTexts["本地近期请求 / 事件"].firstMatch
         for _ in 0..<4 {
             if activityTitle.exists { break }

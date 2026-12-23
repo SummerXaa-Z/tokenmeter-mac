@@ -10,25 +10,22 @@ struct CursorView: View {
     var onSettings: () -> Void
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 10) {
-                header
-                ScopedSourceUsageCard(source: .cursor)
-                SourceCollectionContent(cache: state.cursor, emptyMessage: "未读取到 Cursor 账户用量") { r in
-                    accountCard(r)
-                    if let sub = r.subscription {
-                        subscriptionCard(r, sub)
-                    }
-                    summaryCard(r)
-                    modelsCard(r)
+        SourceDashboardPage {
+            header
+        } content: {
+            ScopedSourceUsageCard(source: .cursor)
+            SourceCollectionContent(cache: state.cursor, emptyMessage: "未读取到 Cursor 账户用量") { r in
+                accountCard(r)
+                if let sub = r.subscription {
+                    subscriptionCard(r, sub)
                 }
-                SourceHistoryTrendCard(source: .cursor, color: Theme.cursor, initialRange: usageRange)
-                SourceWeekCompareCard(source: .cursor)
-                Spacer(minLength: 0)
+                summaryCard(r)
+                modelsCard(r)
             }
-            .padding(14)
+            SourceHistoryTrendCard(source: .cursor, color: Theme.cursor, initialRange: usageRange)
+            SourceWeekCompareCard(source: .cursor)
+            Spacer(minLength: 0)
         }
-        .scrollIndicators(.hidden)
         // 命中缓存则秒回，过期才重查（Cursor 有网络请求，缓存收益最大）
         .task { await state.loadCursor() }
     }

@@ -229,42 +229,43 @@ struct OverviewActivityCard: View {
     }
 
     private func summaryStrip(_ data: LocalUsageActivity.Snapshot) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            if let scopeNote = data.sampleScopeNote(rangeTitle: range.scopeTitle) {
-                HStack(alignment: .top, spacing: 4) {
-                    Image(systemName: "info.circle")
-                        .font(Theme.footnoteFont)
-                        .foregroundStyle(.orange)
-                    Text(scopeNote)
-                        .font(Theme.footnoteFont)
-                        .foregroundStyle(.orange)
-                        .fixedSize(horizontal: false, vertical: true)
+        InsetSurface(padding: 9) {
+            VStack(alignment: .leading, spacing: 6) {
+                if let scopeNote = data.sampleScopeNote(rangeTitle: range.scopeTitle) {
+                    HStack(alignment: .top, spacing: 4) {
+                        Image(systemName: "info.circle")
+                            .font(Theme.footnoteFont)
+                            .foregroundStyle(.orange)
+                        Text(scopeNote)
+                            .font(Theme.footnoteFont)
+                            .foregroundStyle(.orange)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
-            }
-            HStack(spacing: 0) {
-                metric(data.isPartialSample ? "样本记录" : "明细记录", Fmt.int(data.items.count))
-                metric(data.isPartialSample ? "样本 Token" : "明细 Token", Fmt.tokensShort(data.totalTokens))
-                metric("缓存复用", data.cacheHitRate.map { Fmt.percent($0 * 100) } ?? "—")
-                metric("API 等价", LocalUsageActivity.summaryCostText(data.costSummary))
-            }
-            HStack(spacing: 4) {
-                Text(data.countSummaryText)
-                if data.costSummary.totalTokens > 0, !data.costSummary.isFullyPriced {
-                    Text("· 价格覆盖 \(Int(((data.costSummary.coverage ?? 0) * 100).rounded()))%（缺价未计）")
+                HStack(spacing: 0) {
+                    metric(data.isPartialSample ? "样本记录" : "明细记录", Fmt.int(data.items.count))
+                    metric(data.isPartialSample ? "样本 Token" : "明细 Token", Fmt.tokensShort(data.totalTokens))
+                    metric("缓存复用", data.cacheHitRate.map { Fmt.percent($0 * 100) } ?? "—")
+                    metric("API 等价", LocalUsageActivity.summaryCostText(data.costSummary))
                 }
+                HStack(spacing: 4) {
+                    Text(data.countSummaryText)
+                    if data.costSummary.totalTokens > 0, !data.costSummary.isFullyPriced {
+                        Text("· 价格覆盖 \(Int(((data.costSummary.coverage ?? 0) * 100).rounded()))%（缺价未计）")
+                    }
+                }
+                .font(Theme.footnoteFont)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             }
-            .font(Theme.footnoteFont)
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(8)
-        .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 8))
     }
 
     private func metric(_ title: String, _ value: String) -> some View {
         VStack(spacing: 2) {
             Text(value)
                 .font(.system(size: 12, weight: .semibold, design: .rounded))
+                .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             Text(title)
@@ -320,7 +321,8 @@ struct OverviewActivityCard: View {
                 }
                 Spacer(minLength: 4)
                 Text(costText)
-                    .font(.system(size: 11, weight: .medium, design: .rounded))
+                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
                     .foregroundStyle(isUnpriced ? Color.secondary : Color.primary)
                     .fixedSize()
                     .help(costHelpText(cost))

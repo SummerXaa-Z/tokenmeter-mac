@@ -42,9 +42,9 @@ struct SkillDetailView: View {
     }
 
     var body: some View {
-        ScrollView {
-          VStack(spacing: 12) {
+        SourceDashboardPage(spacing: 12) {
             header
+        } content: {
             summaryCard
             if let weekly {
                 trendCard(weekly)
@@ -52,8 +52,6 @@ struct SkillDetailView: View {
                 SourceStateView(
                     message: "近 13 周暂无该 Skill 的留存调用记录（范围统计见上，调用可能早于近 13 周）")
             }
-          }
-          .padding(14)
         }
     }
 

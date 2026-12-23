@@ -63,9 +63,11 @@ struct SourceTrendCard: View {
         }
         return Card {
             VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Label("\(range.scopeTitle) Token · \(granularity.rawValue)", systemImage: "chart.bar.fill")
-                        .font(.system(size: 12, weight: .semibold))
+                HStack(spacing: 8) {
+                    SectionIconBadge(icon: "chart.bar.fill", color: source.overviewColor, size: 22, iconSize: 11)
+                    Text("\(range.scopeTitle) Token · \(granularity.rawValue)")
+                        .font(Theme.cardTitleFont)
+                        .lineLimit(1)
                     Spacer()
                     if initialRange == nil {
                       Picker("范围", selection: $span) {
@@ -104,7 +106,8 @@ struct SourceTrendCard: View {
                     if let active = days.first(where: { $0.date == hover }) ?? days.last {
                         ChartHoverCaption(label: Self.bucketLabel(active.date, granularity: granularity),
                                           total: active.parts.reduce(0) { $0 + $1.value }, parts: active.parts,
-                                          amountText: bucketAmounts[active.date].map { "已计价等价 \(Fmt.usd($0))" })
+                                          amountText: bucketAmounts[active.date].map { "已计价等价 \(Fmt.usd($0))" },
+                                          reservePartsLine: true)
                     }
                     Chart {
                         ForEach(Array(marks.enumerated()), id: \.offset) { _, mark in
@@ -112,6 +115,7 @@ struct SourceTrendCard: View {
                                 x: .value("日期", mark.date),
                                 y: .value("Token", mark.value))
                                 .foregroundStyle(by: .value("类型", mark.name))
+                                .cornerRadius(2.5)
                         }
                         HoverDateRule(date: hover)
                     }

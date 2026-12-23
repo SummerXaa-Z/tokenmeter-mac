@@ -11,24 +11,21 @@ struct CopilotView: View {
     var onSettings: () -> Void
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 10) {
-                header
-                ScopedSourceUsageCard(source: .copilot)
-                SourceCollectionContent(cache: state.copilot, emptyMessage: "未找到 GitHub Copilot CLI 本地数据") { result in
-                    if usageRange == nil { todayCard(result) }
-                    weekChartCard(result)
-                    if usageRange == nil { modelsCard(result) }
-                    outputCard(result)
-                    privacyCard
-                }
-                SourceAPICostCard(source: .copilot, liveDayModels: state.copilot.result?.dayModels)
-                SourceWeekCompareCard(source: .copilot)
-                Spacer(minLength: 0)
+        SourceDashboardPage {
+            header
+        } content: {
+            ScopedSourceUsageCard(source: .copilot)
+            SourceCollectionContent(cache: state.copilot, emptyMessage: "未找到 GitHub Copilot CLI 本地数据") { result in
+                if usageRange == nil { todayCard(result) }
+                weekChartCard(result)
+                if usageRange == nil { modelsCard(result) }
+                outputCard(result)
+                privacyCard
             }
-            .padding(14)
+            SourceAPICostCard(source: .copilot, liveDayModels: state.copilot.result?.dayModels)
+            SourceWeekCompareCard(source: .copilot)
+            Spacer(minLength: 0)
         }
-        .scrollIndicators(.hidden)
         .task { await state.loadCopilot() }
     }
 

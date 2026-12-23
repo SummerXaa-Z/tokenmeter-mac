@@ -1,5 +1,16 @@
 # Changelog
 
+## v3.87.0 — 2026-12-23 — Apple Liquid Glass 视觉重构 · 吸顶玻璃顶栏 · 快捷键 · 菜单栏最紧绷额度与实时预览
+
+- **原生 Apple Liquid Glass 视觉系统（macOS 26+，兼容 macOS 14–15）**：重构 `Theme.swift` 与 `PopoverBackdropView`，移除 `RootView` / `OverviewView` 不透明背景以释放原生 `NSPopover` 液态玻璃通透质感（`macOS 14–15` 自动回退 `NSVisualEffectView`，支持系统「降低透明度」无障碍模式）；顶部收拢为一体化 46pt 吸顶 Liquid Glass 控制栏（`GlassEffectContainer` + `.glassEffect(.regular)` 分段胶囊与 `.glassEffect(.regular.interactive())` 圆形刷新/设置/返回按钮），并统一总览、10 个来源页、3 个详情页与设置页为 `14pt` 连续圆角分层卡片、6pt 渐变粗胶囊进度条（`QuotaBar`）与柔和染色图标徽章（`SectionIconBadge`）。
+- **高频 UX 与交互打磨**：
+  - **全页面吸顶顶栏 + 一键跨源切换**：10 个来源页与 3 个详情页统一采用 `SourceDashboardPage` 吸顶顶栏；来源页顶栏标题支持点击弹出菜单直接切换到其他已启用工具（`TokenMeter.SourceSwitcher`），无需反复返回总览。
+  - **首页 Hero 快切胶囊与首屏风险前置**：总览 Hero 卡新增活跃来源一键直达胶囊；新增 `SubscriptionQuotaAlert.tightestWindow` 跨平台最紧绷额度摘要，任一订阅窗口剩余 ≤25% 或消耗节奏预计重置前耗尽时在首屏顶部浮出紧凑风险提示条（全部健康时不打扰）。
+  - **整行可点折叠卡片与全键盘快捷键**：新增 `FullRowDisclosureStyle`，所有卡片折叠区支持点击整行文字顺滑展开/收起（保持原生 `AXDisclosureTriangle` 语义）；补齐 `⌘1`–`⌘4` 切时间范围、`⌘R` 强制刷新、`⌘,` 打开设置、`⌘[` 返回上一页快捷键。
+  - **菜单栏新档位、动态表针与设置实时预览**：菜单栏显示新增「最紧绷额度（`tightest`）」与「今日 API 等价（`today_cost`，严格区分缺价 `—`、部分计价 `≥$X.XX` 与已知 `$0.00`）」两档；状态栏图标按跨平台最紧绷剩余量动态映射 `0% / 33% / 50% / 67% / 100%` SF Symbol 表针；设置页新增菜单栏实时预览条。
+- **稳定性与时钟修复**：修复 `ChartHoverCaption` 悬停零值日或图例胶囊时高度在 1–2 行间跳动触发的 100% CPU 悬停-重排振荡（通过 `reservePartsLine` 固定多系列说明区最小行高）；修复 `OverviewView` 构造 `SubscriptionQuotaSnapshot` 时未透传环境时钟 `usageNow` 的问题。
+- **验证与限制**：`TokenMeterTests` 800/800 通过（新增 `tightestWindow`、`statusGaugeSymbol`、`menubarCostText` 单测）；`TokenMeterUI` XCUITest 9/9 通过（验证真实 macOS Liquid Glass 弹窗、设置页「最紧绷额度」菜单选择、整行点击展开「近期请求与事件明细」与 420pt 布局边界）；离屏渲染确定性闸门 128/128 张明暗夹具同构建两跑逐字节一致；Release 元数据验证通过（`v3.87.0`、`com.deepseek.monitor.mac`、`arm64`）。本机无 Developer ID 证书，发行 DMG 为 ad-hoc 签名且未公证。
+
 ## v3.86.0 — 2026-12-23 — 支持 Google Antigravity（本地 Token 采集 + 官方 agy 订阅额度）
 
 - **Antigravity 本地 Token 采集（App + `agy` CLI 双目录）**：新增 `AntigravityUsage` 采集器，只读扫描 `~/.gemini/antigravity/brain/<id>/.system_generated/logs/transcript.jsonl` 与 `~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript.jsonl`，仅解码步序号、类型、状态、时间、模型与 `input_tokens` / `cache_read_tokens` / `output_tokens` 白名单字段（不读取对话正文、思考、工具参数或凭据）；按 `(conversation_id, step_index)` 跨目录去重，忽略 `RUNNING` 未完成步，将无模型名的 `CHECKPOINT` 压缩步记为 `compaction` 不猜测模型名；自有模型暂无公开 API 单价时保持缺价不冒充 `$0.00`。

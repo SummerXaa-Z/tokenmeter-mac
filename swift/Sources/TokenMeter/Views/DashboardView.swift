@@ -17,8 +17,9 @@ struct DashboardView: View {
     }
 
     var body: some View {
-        VStack(spacing: 10) {
+        SourceDashboardPage {
             header
+        } content: {
             BalanceCard(balance: state.balance, state: state.balanceState,
                         todayCost: state.usageState == .ok ? today?.totalCost : nil,
                         monthCost: state.usageState == .ok ? state.usage?.monthCost : nil)
@@ -29,7 +30,6 @@ struct DashboardView: View {
             UsageChartCard(usage: state.usage, state: state.usageState)
             Spacer(minLength: 0)
         }
-        .padding(14)
     }
 
     private var header: some View {

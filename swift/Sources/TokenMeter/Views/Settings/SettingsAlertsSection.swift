@@ -3,6 +3,7 @@ import SwiftUI
 struct SettingsAlertsSection: View {
     @EnvironmentObject var state: AppState
     @EnvironmentObject private var historyReader: HistorySnapshotReader
+    @Environment(\.usageNow) private var now
     @ObservedObject var interaction: SettingsAlertsInteraction
     private let store = ConfigStore.shared
 
@@ -11,7 +12,7 @@ struct SettingsAlertsSection: View {
     var body: some View {
         Card {
             VStack(alignment: .leading, spacing: 10) {
-                VStack(alignment: .leading, spacing: 5) {
+                VStack(alignment: .leading, spacing: 6) {
                     Label("菜单栏显示", systemImage: "menubar.rectangle")
                         .font(.system(size: 12, weight: .semibold))
                     Picker("菜单栏显示", selection: Binding(
@@ -19,17 +20,21 @@ struct SettingsAlertsSection: View {
                         set: { state.setMenubarInfoMode($0) }
                     )) {
                         Text("关闭").tag("off")
+                        Text("最紧绷额度").tag("tightest")
+                        Text("今日 API 等价").tag("today_cost")
+                        Text("全部").tag("all")
                         Text("Claude + Codex").tag("total")
                         Text("Claude").tag("claude")
                         Text("Codex 额度").tag("codex")
-                        Text("全部").tag("all")
                     }
-                    // 五个选项并排时的最小宽度会撑开整个设置页，包括滚动区外的标题栏。
+                    // 多选项走原生菜单，避免在 420pt 窄面板内撑宽页面。
                     .pickerStyle(.menu)
                     .labelsHidden()
                     .accessibilityIdentifier("TokenMeter.Settings.MenubarInfoMode")
-                    Text("「Claude + Codex」只计这两个工具的今日合计；「全部」为今日所有已启用 Coding 来源的合计（不含 DeepSeek 平台账户），与首页口径一致。")
+                    menubarPreviewStrip
+                    Text("「最紧绷额度」自动盯全平台剩余最低的订阅窗口；「今日 API 等价」按公开参考价汇总今日已计价消耗（缺价不按 $0 计算）；「全部」为今日所有已启用 Coding 来源合计。")
                         .font(.system(size: 11)).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
 
                 Divider()
@@ -183,6 +188,106 @@ struct SettingsAlertsSection: View {
                     .labelsHidden()
                 }
             }
+        }
+    }
+
+    private var menubarPreviewStrip: some View {
+        let preview = menubarPreview
+        return InsetSurface(padding: 7) {
+            HStack(spacing: 8) {
+                Text("菜单栏预览")
+                    .font(Theme.footnoteFont)
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 4)
+                HStack(spacing: 4) {
+                    Image(systemName: preview.symbol)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(preview.tint)
+                    if let text = preview.text {
+                        Text(text)
+                            .font(.system(size: 11, weight: .medium))
+                            .monospacedDigit()
+                            .foregroundStyle(.primary)
+                    }
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(.quaternary.opacity(0.6), in: Capsule())
+            }
+        }
+    }
+
+    private var menubarPreview: (symbol: String, text: String?, tint: Color) {
+        let quotaSnapshot = SubscriptionQuotaSnapshot(
+            codex: state.codexEnabled ? state.codexRateLimits : nil,
+            kimi: state.kimiQuota.result,
+            ark: state.arkPlanQuota.result,
+            zhipu: state.zhipuQuota.result,
+            antigravity: state.antigravityQuota.result,
+            now: now
+        )
+        let tightest = SubscriptionQuotaAlert.tightestWindow(in: quotaSnapshot, now: now)
+        let symbol = SubscriptionQuotaAlert.statusGaugeSymbol(remainingPercent: tightest?.remainingPercent)
+        let tint: Color
+        if let remaining = tightest?.remainingPercent {
+            if SubscriptionQuotaAlert.isCritical(remaining) { tint = .red }
+            else if SubscriptionQuotaAlert.isWarn(remaining) { tint = .orange }
+            else { tint = .primary }
+        } else {
+            tint = .primary
+        }
+        let todayKey = DateUtil.key(now)
+        switch state.menubarInfoMode {
+        case "off":
+            return (symbol, nil, tint)
+        case "tightest":
+            return (symbol, tightest.map { "\(Int($0.remainingPercent.rounded()))%" } ?? "—", tint)
+        case "codex":
+            let codexRem = state.codexRateLimits.flatMap {
+                SubscriptionQuotaAlert.codexWorstRemainingPercent($0, now: now)
+            }
+            return (symbol, codexRem.map { "\(Int($0.rounded()))%" } ?? "—", tint)
+        case "claude":
+            let tokens = state.claude.result?.dailyTokens(on: todayKey) ?? 0
+            return (symbol, Fmt.tokensShort(tokens), tint)
+        case "total":
+            let claude = state.claude.result?.dailyTokens(on: todayKey) ?? 0
+            let codex = state.codex.result?.dailyTokens(on: todayKey) ?? 0
+            return (symbol, Fmt.tokensShort(claude + codex), tint)
+        case "today_cost":
+            let enabled = SourceCatalog.codingAgentSources.filter { state.isSourceEnabled($0) }
+            let daySnap = OverviewSnapshot(
+                selection: .init(sources: enabled),
+                range: .day,
+                history: UsageHistoryRange.day.slice(historyReader.snapshot.daily),
+                streakHistory: historyReader.snapshot.daily,
+                deepSeek: nil,
+                claude: state.claude.result,
+                codex: state.codex.result,
+                kimi: state.kimi.result,
+                openCode: state.opencode.result,
+                gemini: state.gemini.result,
+                antigravity: state.antigravity.result,
+                copilot: state.copilot.result,
+                qwen: state.qwen.result,
+                cursor: state.cursor.result,
+                modelHistory: historyReader.snapshot.models,
+                todayKey: todayKey
+            )
+            return (symbol, SubscriptionQuotaAlert.menubarCostText(summary: daySnap.apiReferenceCost), tint)
+        default: // "all"
+            let allTokens = [
+                state.claude.result?.dailyTokens(on: todayKey) ?? 0,
+                state.codex.result?.dailyTokens(on: todayKey) ?? 0,
+                state.kimi.result?.dailyTokens(on: todayKey) ?? 0,
+                state.opencode.result?.dailyTokens(on: todayKey) ?? 0,
+                state.gemini.result?.dailyTokens(on: todayKey) ?? 0,
+                state.antigravity.result?.dailyTokens(on: todayKey) ?? 0,
+                state.copilot.result?.dailyTokens(on: todayKey) ?? 0,
+                state.qwen.result?.dailyTokens(on: todayKey) ?? 0,
+                state.cursor.result?.dailyTokens(on: todayKey) ?? 0,
+            ].reduce(0, +)
+            return (symbol, Fmt.tokensShort(allTokens), tint)
         }
     }
 

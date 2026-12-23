@@ -9,29 +9,26 @@ struct AntigravityView: View {
     var onSettings: () -> Void
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 10) {
-                header
-                ScopedSourceUsageCard(source: .antigravity)
-                SourceCollectionContent(cache: state.antigravity, emptyMessage: "未找到 Antigravity 本地会话日志") { result in
-                    if usageRange == nil { todayCard(result) }
-                    if usageRange != .day { hoursCard(result) }
-                    weekChartCard(result)
-                    if usageRange == nil { modelsCard(result) }
-                    SourceRecentActivityCard(
-                        source: .antigravity,
-                        antigravity: result,
-                        range: usageRange ?? .week
-                    )
-                    privacyCard
-                }
-                SourceAPICostCard(source: .antigravity, liveDayModels: state.antigravity.result?.dayModels)
-                SourceWeekCompareCard(source: .antigravity)
-                Spacer(minLength: 0)
+        SourceDashboardPage {
+            header
+        } content: {
+            ScopedSourceUsageCard(source: .antigravity)
+            SourceCollectionContent(cache: state.antigravity, emptyMessage: "未找到 Antigravity 本地会话日志") { result in
+                if usageRange == nil { todayCard(result) }
+                if usageRange != .day { hoursCard(result) }
+                weekChartCard(result)
+                if usageRange == nil { modelsCard(result) }
+                SourceRecentActivityCard(
+                    source: .antigravity,
+                    antigravity: result,
+                    range: usageRange ?? .week
+                )
+                privacyCard
             }
-            .padding(14)
+            SourceAPICostCard(source: .antigravity, liveDayModels: state.antigravity.result?.dayModels)
+            SourceWeekCompareCard(source: .antigravity)
+            Spacer(minLength: 0)
         }
-        .scrollIndicators(.hidden)
         .task { await state.loadAntigravity() }
     }
 

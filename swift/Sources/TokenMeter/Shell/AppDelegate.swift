@@ -320,6 +320,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let codexQuotaInfoOn = infoMode == "codex" && codexOn
         let codexTotalInfoOn = infoMode == "total" && codexOn
         let allInfoOn = infoMode == "all"
+        let tightestInfoOn = infoMode == "tightest"
+        let todayCostInfoOn = infoMode == "today_cost"
         // 用户明确关闭来源/阈值等同于重新布防；以后重新开启时应允许立即提醒。
         // 余额数据消失（清除 Key 后置空）同样重新布防——否则换回 Key 仍越线
         // 时被旧 latch 吞掉；读取失败保留 last-good 余额，不在此列。
@@ -358,7 +360,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             var requested: Set<HistorySource> = []
             if codexOn { requested.insert(.codex) }
             if claudeAlertOn || claudeInfoOn || (allInfoOn && claudeUsable) { requested.insert(.claude) }
-            if allInfoOn {
+            if allInfoOn || todayCostInfoOn {
                 requested.formUnion(SourceCatalog.codingAgentSources.filter {
                     self.appState.isSourceEnabled($0) && SourceCatalog.descriptor(for: $0).isAvailable()
                 })
@@ -366,20 +368,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // 账户配额始终属于状态刷新计划，不能被菜单栏文本模式门禁跳过。
             await self.appState.refresh(scope: .status(usageSources: requested))
             let recordedHistory: [HistoryStore.DayPoint]
+            let recordedModels: [ModelUsageDay]
             var historyUnavailable = false
-            if allInfoOn || claudeInfoOn || codexTotalInfoOn {
+            if allInfoOn || claudeInfoOn || codexTotalInfoOn || todayCostInfoOn {
                 do {
-                    recordedHistory = try await Task.detached(priority: .utility) {
-                        try HistoryStore.allChecked(now: Date())
-                    }.value
+                    let snapshot = try await self.appState.readPersistedHistory()
                     self.appState.reportHistoryReadOutcome(succeeded: true)
+                    recordedHistory = snapshot.daily
+                    recordedModels = snapshot.models
                 } catch {
                     self.appState.reportHistoryReadOutcome(succeeded: false)
                     recordedHistory = []
+                    recordedModels = []
                     historyUnavailable = true
                 }
             } else {
                 recordedHistory = []
+                recordedModels = []
             }
             // 所有异步 IO 结束后统一取时点；磁盘等待期间可能跨午夜或重置。
             let now = Date()
@@ -510,6 +515,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 else if SubscriptionQuotaAlert.isWarn(worst) { level = max(level, .warn) }
             }
 
+            let combinedQuotaSnapshot = SubscriptionQuotaSnapshot(
+                codex: codexOn ? self.appState.codexRateLimits : nil,
+                kimi: self.appState.kimiQuota.result,
+                ark: self.appState.arkPlanQuota.result,
+                zhipu: self.appState.zhipuQuota.result,
+                antigravity: self.appState.antigravityQuota.result,
+                now: now
+            )
+            let tightest = SubscriptionQuotaAlert.tightestWindow(in: combinedQuotaSnapshot, now: now)
+            if tightestInfoOn {
+                infoText = tightest.map { "\(Int($0.remainingPercent.rounded()))%" } ?? "—"
+            } else if todayCostInfoOn {
+                if historyUnavailable {
+                    infoText = "—"
+                } else {
+                    let enabledCodingSources = SourceCatalog.codingAgentSources.filter {
+                        self.appState.isSourceEnabled($0)
+                    }
+                    let daySnapshot = OverviewSnapshot(
+                        selection: .init(sources: enabledCodingSources),
+                        range: .day,
+                        history: UsageHistoryRange.day.slice(recordedHistory),
+                        streakHistory: recordedHistory,
+                        deepSeek: nil,
+                        claude: self.appState.claude.result,
+                        codex: self.appState.codex.result,
+                        kimi: self.appState.kimi.result,
+                        openCode: self.appState.opencode.result,
+                        gemini: self.appState.gemini.result,
+                        antigravity: self.appState.antigravity.result,
+                        copilot: self.appState.copilot.result,
+                        qwen: self.appState.qwen.result,
+                        cursor: self.appState.cursor.result,
+                        modelHistory: recordedModels,
+                        todayKey: todayKey
+                    )
+                    infoText = SubscriptionQuotaAlert.menubarCostText(summary: daySnapshot.apiReferenceCost)
+                }
+            }
+
             if infoText == nil, claudeInfoOn || codexTotalInfoOn || allInfoOn {
                 infoText = Fmt.tokensShort(infoTokens)
             }
@@ -523,7 +568,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
             self.evaluateSubscriptionAlerts()
             self.evaluateQuotaPaceAlerts(codexOn: codexOn)
-            self.setStatusIcon(tint: level.tint, text: infoText)
+            self.setStatusIcon(
+                tint: level.tint,
+                text: infoText,
+                remainingPercent: tightest?.remainingPercent
+            )
             if let c = codexCrossed {
                 self.evaluateAlert(
                         key: "codex.quota.low", crossed: c,
@@ -553,14 +602,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
     }
 
-    private func setStatusIcon(tint: NSColor?, text: String?) {
+    private func setStatusIcon(tint: NSColor?, text: String?, remainingPercent: Double? = nil) {
         guard let button = statusItem?.button else { return }
         if let tint {
             let config = NSImage.SymbolConfiguration(paletteColors: [tint])
-            button.image = Self.statusImage()?.withSymbolConfiguration(config)
+            button.image = Self.statusImage(remainingPercent: remainingPercent)?.withSymbolConfiguration(config)
             button.image?.isTemplate = false
         } else {
-            button.image = Self.statusImage()
+            button.image = Self.statusImage(remainingPercent: remainingPercent)
             button.image?.isTemplate = true
         }
         // 图标旁文字：menubar 字体用 11pt monospaced digit，避免数字跳动
@@ -574,8 +623,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    // 状态栏图标：用 SF Symbol 生成模板图，缺失则回退到文字
-    private static func statusImage() -> NSImage? {
+    // 状态栏图标：按跨平台最紧绷剩余百分比动态映射表针档位，缺省用 50% 模板图。
+    private static func statusImage(remainingPercent: Double? = nil) -> NSImage? {
+        let symbol = SubscriptionQuotaAlert.statusGaugeSymbol(remainingPercent: remainingPercent)
+        if let img = NSImage(systemSymbolName: symbol, accessibilityDescription: "TokenMeter") {
+            return img
+        }
         if let img = NSImage(systemSymbolName: "gauge.with.dots.needle.50percent",
                              accessibilityDescription: "TokenMeter") {
             return img

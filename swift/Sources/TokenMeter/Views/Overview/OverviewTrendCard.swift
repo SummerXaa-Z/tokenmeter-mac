@@ -48,15 +48,16 @@ struct OverviewTrendCard: View {
     var body: some View {
         OverviewSection {
             VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Label(
-                        "\(range.scopeTitle) Token 趋势 · \(snapshot.trendGranularity.rawValue)",
-                        systemImage: "chart.bar.xaxis"
-                    )
-                        .font(.system(size: 12, weight: .semibold))
-                    Spacer()
+                HStack(spacing: 8) {
+                    SectionIconBadge(icon: "chart.bar.xaxis", color: Theme.brand, size: 22, iconSize: 11)
+                    Text("\(range.scopeTitle) Token 趋势 · \(snapshot.trendGranularity.rawValue)")
+                        .font(Theme.cardTitleFont)
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
                     Text(trendSummary)
-                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                        .font(Theme.footnoteFont)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
                     // 导出当前范围趋势为 CSV(逐桶一行,来源分列;图例点暗
                     // 隐藏的来源不导,与所见一致)
                     DashboardExportButton(help: "导出当前范围趋势 CSV（逐桶一行、来源分列、附口径行）",
@@ -78,7 +79,7 @@ struct OverviewTrendCard: View {
                                     y: .value("Token", point.tokens)
                                 )
                                 .foregroundStyle(by: .value("源", point.source.overviewChartName))
-                                .cornerRadius(1)
+                                .cornerRadius(2.5)
                             }
                         }
                         HoverHourRule(hour: hoverHour)
@@ -107,7 +108,7 @@ struct OverviewTrendCard: View {
                                 y: .value("Token", point.tokens)
                             )
                             .foregroundStyle(by: .value("源", point.source.overviewChartName))
-                            .cornerRadius(1)
+                            .cornerRadius(2.5)
                         }
                         HoverDateRule(date: hoverLabel)
                     }
@@ -197,7 +198,8 @@ struct OverviewTrendCard: View {
                 label: "\(activeHour)时",
                 total: bucket.reduce(0) { $0 + $1.tokens },
                 parts: bucket.map { ($0.source.overviewChartName, $0.tokens, sourceColor($0.source)) },
-                amountText: todayAmountText
+                amountText: todayAmountText,
+                reservePartsLine: true
             )
         }
     }
@@ -213,7 +215,8 @@ struct OverviewTrendCard: View {
                 label: active.label,
                 total: bucket.reduce(0) { $0 + $1.tokens },
                 parts: bucket.map { ($0.source.overviewChartName, $0.tokens, sourceColor($0.source)) },
-                amountText: bucketAmountText(active.date)
+                amountText: bucketAmountText(active.date),
+                reservePartsLine: true
             )
         }
     }
@@ -267,7 +270,8 @@ struct OverviewTrendCard: View {
                 amount: seriesAmount(name)) else { return nil }
         return ChartHoverCaption(
             label: summary.label, total: summary.total, parts: [],
-            amountText: summary.amountText)
+            amountText: summary.amountText,
+            reservePartsLine: true)
     }
 
     private func seriesAmount(_ chartName: String) -> Double? {
@@ -303,6 +307,7 @@ struct OverviewTrendCard: View {
     private func seriesChip(_ entry: (name: String, total: Int)) -> some View {
         let name = entry.name
         let isOn = !hiddenSources.contains(name)
+        let tint = color(forChartName: name)
         return Button {
             if isOn {
                 hiddenSources.insert(name)
@@ -310,21 +315,31 @@ struct OverviewTrendCard: View {
                 hiddenSources.remove(name)
             }
         } label: {
-            HStack(spacing: 3) {
-                Circle().fill(color(forChartName: name))
-                    .frame(width: 5, height: 5)
+            HStack(spacing: 4) {
+                Circle().fill(tint)
+                    .frame(width: 6, height: 6)
                     .opacity(isOn ? 1 : 0.25)
                 Text(name)
-                    .font(Theme.detailFont)
+                    .font(.system(size: 10.5, weight: isOn ? .medium : .regular))
                     .foregroundStyle(.primary)
                     .opacity(isOn ? 1 : 0.4)
             }
-            .padding(.horizontal, 5)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 4)
+            .background(
+                isOn ? tint.opacity(0.11) : Color.primary.opacity(0.03),
+                in: Capsule()
+            )
+            .overlay(
+                Capsule().strokeBorder(
+                    isOn ? tint.opacity(0.24) : Color.primary.opacity(0.08),
+                    lineWidth: 0.5
+                )
+            )
             .frame(minHeight: Theme.minimumControlSize)
-            .contentShape(Rectangle())
+            .contentShape(Capsule())
         }
         .buttonStyle(.borderless)
-        .hoverHighlight()
         .onHover { hovering in
             if hovering {
                 hoverSeries = name

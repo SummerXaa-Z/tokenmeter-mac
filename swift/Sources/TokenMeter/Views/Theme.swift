@@ -1,6 +1,8 @@
+import AppKit
+import Charts
 import SwiftUI
 
-// 设计 token：原生 macOS 风格，保留 DeepSeek 品牌色与 Flash/Pro 区分色。
+// 设计 token：macOS Tahoe Liquid Glass + 克制分层卡片系统，保留各工具品牌色。
 enum Theme {
     static let brand = Color(hex: 0x4D6BFE)       // DeepSeek 品牌蓝
     static let flash = Color(hex: 0x4091FF)        // V4 Flash
@@ -22,14 +24,13 @@ enum Theme {
 
     static let panelWidth: CGFloat = 420
     static let panelHeight: CGFloat = 600
-    static let corner: CGFloat = 12
+    static let corner: CGFloat = 14
+    static let insetCorner: CGFloat = 10
 
     // 字号刻度（420pt 弹窗内的完整层级，新代码一律取这些档位，不再引入新的魔法数字）：
-    //   26 hero 数字 · 15 页标题 · 13 设置段标题 · 12 卡片/连接标题 ·
+    //   28 hero 数字 · 15 页标题 · 13 设置段标题 · 12 卡片/连接标题 ·
     //   11 行标题(semibold)与正文细节(regular) · 10 脚注、徽章与 tertiary 说明。
-    // 副标题/状态行/小数值走 11；只有胶囊徽章和 tertiary 灰字才允许 10，
-    // 更小会在暗色卡底上糊掉。
-    static let heroFont = Font.system(size: 26, weight: .bold, design: .rounded)
+    static let heroFont = Font.system(size: 28, weight: .bold, design: .rounded)
     static let pageTitleFont = Font.system(size: 15, weight: .bold)
     static let sectionTitleFont = Font.system(size: 13, weight: .bold)
     static let cardTitleFont = Font.system(size: 12, weight: .semibold)
@@ -39,6 +40,39 @@ enum Theme {
     static let badgeFont = Font.system(size: 10, weight: .semibold)
     static let chartAxisFont = Font.system(size: 10)
     static let minimumControlSize: CGFloat = 28
+
+    // 降低透明度或离屏渲染时使用的干净分组画布底色，确保亮色白卡与暗色玻璃卡层次分明。
+    static func canvasColor(for colorScheme: ColorScheme) -> Color {
+        colorScheme == .dark ? Color(hex: 0x15171C) : Color(hex: 0xF2F4F8)
+    }
+
+    static func cardFill(for colorScheme: ColorScheme, reduceTransparency: Bool) -> Color {
+        if colorScheme == .dark {
+            return Color.white.opacity(reduceTransparency ? 0.085 : 0.072)
+        }
+        return Color.white.opacity(reduceTransparency ? 1.0 : 0.84)
+    }
+
+    static func insetFill(for colorScheme: ColorScheme) -> Color {
+        colorScheme == .dark ? Color.white.opacity(0.05) : Color.black.opacity(0.035)
+    }
+
+    static func insetStroke(for colorScheme: ColorScheme) -> Color {
+        colorScheme == .dark ? Color.white.opacity(0.09) : Color.black.opacity(0.065)
+    }
+}
+
+private struct IsOffscreenRenderKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// 离屏 PNG 渲染环境标记：真实弹窗由系统 NSPopover 提供通透玻璃底，
+    /// 离屏无窗口背后内容时补上分组画布底色以保持层次一致。
+    var isOffscreenRender: Bool {
+        get { self[IsOffscreenRenderKey.self] }
+        set { self[IsOffscreenRenderKey.self] = newValue }
+    }
 }
 
 extension Color {
@@ -50,16 +84,207 @@ extension Color {
     }
 }
 
-import Charts
+// MARK: - Liquid Glass & Native Backdrop Primitives
+
+/// AppKit 毛玻璃桥接：供 macOS 14–15 弹窗回退使用。
+struct VisualEffectBackground: NSViewRepresentable {
+    let material: NSVisualEffectView.Material
+    var blendingMode: NSVisualEffectView.BlendingMode = .behindWindow
+
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = material
+        view.blendingMode = blendingMode
+        view.state = .active
+        return view
+    }
+
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {
+        view.material = material
+        view.blendingMode = blendingMode
+    }
+}
+
+/// 面板底层画布：macOS 26+ 在真实 NSPopover 中保持通透让系统 Liquid Glass 透出，
+/// 顶部叠加一缕极轻的品牌环境光；macOS 14–15 回退到 HUD 毛玻璃；
+/// 开启「降低透明度」或离屏渲染时回退到高对比分组画布色。
+struct PopoverBackdropView: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.isOffscreenRender) private var isOffscreenRender
+
+    var body: some View {
+        ZStack {
+            if isOffscreenRender || reduceTransparency {
+                Theme.canvasColor(for: colorScheme)
+            } else if #available(macOS 26.0, *) {
+                Color.clear
+            } else {
+                VisualEffectBackground(material: .hudWindow)
+            }
+
+            // 顶部一缕极轻的品牌色环境光，给玻璃和分层卡片增加空间景深
+            RadialGradient(
+                colors: [
+                    Theme.brand.opacity(colorScheme == .dark ? 0.11 : 0.045),
+                    Color.clear,
+                ],
+                center: .top,
+                startRadius: 12,
+                endRadius: 280
+            )
+            .allowsHitTesting(false)
+        }
+    }
+}
+
+/// 顶部/工具栏控件组：macOS 26+ 使用 GlassEffectContainer 让相邻液态玻璃控件自然融合折射。
+struct GlassToolbarGroup<Content: View>: View {
+    var spacing: CGFloat = 6
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        if #available(macOS 26.0, *) {
+            GlassEffectContainer(spacing: spacing) {
+                HStack(spacing: spacing) {
+                    content
+                }
+            }
+        } else {
+            HStack(spacing: spacing) {
+                content
+            }
+        }
+    }
+}
+
+private struct GlassCapsuleChromeModifier: ViewModifier {
+    var interactive: Bool
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.isOffscreenRender) private var isOffscreenRender
+
+    func body(content: Content) -> some View {
+        if #available(macOS 26.0, *), !reduceTransparency, !isOffscreenRender {
+            content.glassEffect(interactive ? .regular.interactive() : .regular, in: Capsule())
+        } else {
+            content
+                .background(
+                    colorScheme == .dark ? Color.white.opacity(0.09) : Color.black.opacity(0.055),
+                    in: Capsule()
+                )
+                .overlay(
+                    Capsule()
+                        .strokeBorder(
+                            colorScheme == .dark ? Color.white.opacity(0.16) : Color.black.opacity(0.09),
+                            lineWidth: 0.75
+                        )
+                )
+        }
+    }
+}
+
+private struct GlassCircleChromeModifier: ViewModifier {
+    var hovering: Bool
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.isOffscreenRender) private var isOffscreenRender
+
+    func body(content: Content) -> some View {
+        if #available(macOS 26.0, *), !reduceTransparency, !isOffscreenRender {
+            content
+                .background(
+                    Circle().fill(Color.primary.opacity(hovering ? 0.06 : 0))
+                )
+                .glassEffect(.regular.interactive(), in: Circle())
+        } else {
+            content
+                .background(
+                    Circle().fill(
+                        hovering
+                            ? Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.08)
+                            : (colorScheme == .dark ? Color.white.opacity(0.09) : Color.white.opacity(0.92))
+                    )
+                )
+                .overlay(
+                    Circle()
+                        .strokeBorder(
+                            colorScheme == .dark ? Color.white.opacity(0.16) : Color.black.opacity(0.10),
+                            lineWidth: 0.75
+                        )
+                )
+                .shadow(
+                    color: colorScheme == .dark ? Color.clear : Color.black.opacity(0.05),
+                    radius: 2, y: 1
+                )
+        }
+    }
+}
+
+/// 卡片/标题前的柔和染色圆角图标徽章。
+struct SectionIconBadge: View {
+    let icon: String
+    let color: Color
+    var size: CGFloat = 24
+    var iconSize: CGFloat = 12
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let radius = max(size * 0.29, 6)
+        Image(systemName: icon)
+            .font(.system(size: iconSize, weight: .semibold))
+            .foregroundStyle(color)
+            .frame(width: size, height: size)
+            .background(
+                color.opacity(colorScheme == .dark ? 0.20 : 0.12),
+                in: RoundedRectangle(cornerRadius: radius, style: .continuous)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .strokeBorder(color.opacity(colorScheme == .dark ? 0.28 : 0.16), lineWidth: 0.5)
+            )
+    }
+}
+
+/// 次级内嵌面板（用于明细汇总条、折叠说明区等）。
+struct InsetSurface<Content: View>: View {
+    var padding: CGFloat = 9
+    @Environment(\.colorScheme) private var colorScheme
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        content
+            .padding(padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                Theme.insetFill(for: colorScheme),
+                in: RoundedRectangle(cornerRadius: Theme.insetCorner, style: .continuous)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: Theme.insetCorner, style: .continuous)
+                    .strokeBorder(Theme.insetStroke(for: colorScheme), lineWidth: 0.5)
+            )
+    }
+}
+
+// MARK: - Chart Axes
 
 // 所有 token 数量图表共用的 Y 轴：tokensShort 格式（30M / 1.2B），
 // 替代 Swift Charts 默认的刻度文案。Charts 给出的刻度值是 Double，
 // 必须走 Double 分支，否则自定义标签落空、回退到系统默认格式。
 extension View {
+    func glassCapsuleChrome(interactive: Bool = false) -> some View {
+        modifier(GlassCapsuleChromeModifier(interactive: interactive))
+    }
+
+    func glassCircleChrome(hovering: Bool = false) -> some View {
+        modifier(GlassCircleChromeModifier(hovering: hovering))
+    }
+
     func tokenYAxis(desiredCount: Int = 5) -> some View {
         chartYAxis {
             AxisMarks(values: .automatic(desiredCount: desiredCount)) { v in
-                AxisGridLine()
+                AxisGridLine().foregroundStyle(Color.primary.opacity(0.06))
                 AxisValueLabel {
                     if let n = v.as(Int.self) {
                         Text(Fmt.tokensShort(n))
@@ -167,73 +392,177 @@ struct WrappingHStack: Layout {
     }
 }
 
-// 卡片容器：原生材质背景 + 圆角，替代 Tauri 版的玻璃拟态自绘。
-// 描边用 primary 而非 .white，亮色模式下才有可见的发丝线。
+// MARK: - Unified Layered Cards & Progress
+
+/// 统一分层卡片容器：遵循 Apple HIG——控制层用 Liquid Glass，内容层用通透抬升卡片。
+/// 亮色模式为干净高光白卡 + 细发丝描边 + 轻投影；暗色模式为半透明抬升层 + 顶部微高光边。
 struct Card<Content: View>: View {
+    var accentGlow: Color? = nil
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @ViewBuilder var content: Content
+
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.corner, style: .continuous)
         content
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: Theme.corner))
-            .overlay(
-                RoundedRectangle(cornerRadius: Theme.corner)
-                    .strokeBorder(Color.primary.opacity(0.06), lineWidth: 1))
-    }
-}
-
-// 总览用轻分隔线组织连续读数，避免每个指标都套一层灰色卡片。
-struct OverviewSection<Content: View>: View {
-    @ViewBuilder var content: Content
-    var body: some View {
-        content
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(alignment: .bottom) {
-                Divider().opacity(0.45)
+            .background {
+                ZStack {
+                    shape.fill(Theme.cardFill(for: colorScheme, reduceTransparency: reduceTransparency))
+                    if let accentGlow {
+                        RadialGradient(
+                            colors: [
+                                accentGlow.opacity(colorScheme == .dark ? 0.16 : 0.075),
+                                Color.clear,
+                            ],
+                            center: .topLeading,
+                            startRadius: 6,
+                            endRadius: 210
+                        )
+                        .clipShape(shape)
+                    }
+                }
             }
+            .overlay {
+                if colorScheme == .dark {
+                    shape.strokeBorder(
+                        LinearGradient(
+                            colors: [
+                                Color.white.opacity(0.18),
+                                Color.white.opacity(0.07),
+                                Color.white.opacity(0.04),
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 0.75
+                    )
+                } else {
+                    shape.strokeBorder(Color.black.opacity(0.08), lineWidth: 0.5)
+                }
+            }
+            .shadow(
+                color: colorScheme == .dark ? Color.clear : Color.black.opacity(0.045),
+                radius: 4,
+                x: 0,
+                y: 1.5
+            )
+            .disclosureGroupStyle(FullRowDisclosureStyle())
     }
 }
 
-// 全 app 统一的细进度条（4pt 胶囊）：用量占比、配额剩余、覆盖率都用它，
-// 不再各页混用 GeometryReader 手绘与内联 ProgressView。
+/// 整行可点的折叠样式：替代 macOS 默认只能点左侧 13pt 小三角的原生 DisclosureGroup，
+/// 支持整行悬停高亮、点击文字任意位置展开/收起与顺滑箭头旋转。
+struct FullRowDisclosureStyle: DisclosureGroupStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                if reduceMotion {
+                    configuration.isExpanded.toggle()
+                } else {
+                    withAnimation(.snappy(duration: 0.2)) {
+                        configuration.isExpanded.toggle()
+                    }
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(configuration.isExpanded ? 90 : 0))
+                        .frame(width: 12)
+                    configuration.label
+                    Spacer(minLength: 4)
+                }
+                .padding(.vertical, 3)
+                .contentShape(Rectangle())
+                .hoverHighlight()
+            }
+            .buttonStyle(.borderless)
+            .focusEffectDisabled()
+            .accessibilityValue(configuration.isExpanded ? "已展开" : "已收起")
+            if configuration.isExpanded {
+                configuration.content
+            }
+        }
+    }
+}
+
+/// 总览分区统一走分层卡片，告别扁平分割线流水账，与来源页/设置页共享同一套视觉语言。
+struct OverviewSection<Content: View>: View {
+    var accentGlow: Color? = nil
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        Card(accentGlow: accentGlow) {
+            content
+        }
+    }
+}
+
+/// 全 app 统一的粗胶囊进度条（6pt 胶囊，带刻度时 10pt）：借鉴 OpenUsage/Syrtis 的高可读性比例，
+/// 柔和内凹轨道 + 立体渐变填充 + 清晰匀速参照刻度。
 struct QuotaBar: View {
     let progress: Double   // 任意比例值，内部收敛到 0...1
     var tint: Color = Theme.brand
     // 可选参照刻度（0...1）：额度条上标"匀速消耗此刻应剩多少"，
     // 填充短于刻度即用得比匀速快
     var marker: Double? = nil
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let fraction = min(max(progress, 0), 1)
+        let barHeight: CGFloat = 6
         return GeometryReader { geo in
             ZStack(alignment: .leading) {
-                Capsule().fill(.quaternary).frame(height: 4)
+                Capsule()
+                    .fill(Color.primary.opacity(colorScheme == .dark ? 0.13 : 0.085))
+                    .frame(height: barHeight)
                 if fraction > 0 {
-                    Capsule().fill(tint)
-                        .frame(width: max(4, fraction * geo.size.width), height: 4)
+                    Capsule()
+                        .fill(
+                            LinearGradient(
+                                colors: [tint.opacity(0.84), tint],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                        )
+                        .frame(width: max(barHeight, fraction * geo.size.width), height: barHeight)
                 }
                 if let marker {
                     let x = min(max(marker, 0), 1) * geo.size.width
-                    Rectangle()
-                        .fill(Color.primary.opacity(0.55))
-                        .frame(width: 1.5, height: 8)
-                        .offset(x: min(max(x - 0.75, 0), geo.size.width - 1.5))
+                    Capsule()
+                        .fill(Color.primary.opacity(colorScheme == .dark ? 0.85 : 0.65))
+                        .frame(width: 2, height: 10)
+                        .overlay(
+                            Capsule()
+                                .strokeBorder(
+                                    colorScheme == .dark ? Color.black.opacity(0.45) : Color.white.opacity(0.8),
+                                    lineWidth: 0.5
+                                )
+                        )
+                        .offset(x: min(max(x - 1, 0), max(geo.size.width - 2, 0)))
                 }
             }
+            .frame(maxHeight: .infinity, alignment: .center)
         }
-        .frame(height: marker == nil ? 4 : 8)
+        .frame(height: marker == nil ? barHeight : 10)
     }
 }
 
 // 菜单栏面板是纯鼠标场景：可点的行/卡需要悬停反馈，否则"能点"无从感知。
 private struct HoverHighlight: ViewModifier {
     @State private var hovering = false
+    @Environment(\.colorScheme) private var colorScheme
+
     func body(content: Content) -> some View {
         content
             .background(
-                Color.primary.opacity(hovering ? 0.05 : 0),
-                in: RoundedRectangle(cornerRadius: 8)
+                Color.primary.opacity(hovering ? (colorScheme == .dark ? 0.08 : 0.045) : 0),
+                in: RoundedRectangle(cornerRadius: 8, style: .continuous)
             )
             .onHover { hovering = $0 }
     }

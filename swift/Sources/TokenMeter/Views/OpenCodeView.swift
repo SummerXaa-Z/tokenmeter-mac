@@ -10,25 +10,22 @@ struct OpenCodeView: View {
     var onSettings: () -> Void
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 10) {
-                header
-                ScopedSourceUsageCard(source: .opencode)
-                SourceCollectionContent(cache: state.opencode, emptyMessage: "未找到 OpenCode 本地数据") { result in
-                    if usageRange == nil { todayCard(result) }
-                    if usageRange != .day { hoursCard(result) }
-                    weekChartCard(result)
-                    if usageRange == nil { modelsCard(result) }
-                    SourceRecentActivityCard(source: .opencode, openCode: result, range: usageRange ?? .week)
-                    privacyCard
-                }
-                SourceAPICostCard(source: .opencode, liveDayModels: state.opencode.result?.dayModels)
-                SourceWeekCompareCard(source: .opencode)
-                Spacer(minLength: 0)
+        SourceDashboardPage {
+            header
+        } content: {
+            ScopedSourceUsageCard(source: .opencode)
+            SourceCollectionContent(cache: state.opencode, emptyMessage: "未找到 OpenCode 本地数据") { result in
+                if usageRange == nil { todayCard(result) }
+                if usageRange != .day { hoursCard(result) }
+                weekChartCard(result)
+                if usageRange == nil { modelsCard(result) }
+                SourceRecentActivityCard(source: .opencode, openCode: result, range: usageRange ?? .week)
+                privacyCard
             }
-            .padding(14)
+            SourceAPICostCard(source: .opencode, liveDayModels: state.opencode.result?.dayModels)
+            SourceWeekCompareCard(source: .opencode)
+            Spacer(minLength: 0)
         }
-        .scrollIndicators(.hidden)
         .task { await state.loadOpenCode() }
     }
 

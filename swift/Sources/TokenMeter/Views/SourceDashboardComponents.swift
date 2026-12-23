@@ -2,9 +2,56 @@ import SwiftUI
 import Charts
 import AppKit
 
+/// 来源页快捷切换上下文：由 RootView 注入，让任意来源页顶栏标题可直接弹出菜单切到其他已启用来源，
+/// 无需每次先返回总览再二次进入。
+struct SourceSwitcherContext {
+    let current: Provider
+    let available: [Provider]
+    let onSelect: (Provider) -> Void
+}
+
+private struct SourceSwitcherKey: EnvironmentKey {
+    static let defaultValue: SourceSwitcherContext? = nil
+}
+
+extension EnvironmentValues {
+    var sourceSwitcher: SourceSwitcherContext? {
+        get { self[SourceSwitcherKey.self] }
+        set { self[SourceSwitcherKey.self] = newValue }
+    }
+}
+
+/// 统一的吸顶顶栏 + 滚动正文外壳：所有来源页与详情页共用，
+/// 滚动浏览图表或长明细时，返回/刷新/设置圆形液态玻璃按钮始终停留在顶部触手可及。
+struct SourceDashboardPage<Header: View, Content: View>: View {
+    var spacing: CGFloat = 10
+    @ViewBuilder var header: Header
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+                .padding(.horizontal, 14)
+                .padding(.top, 10)
+                .padding(.bottom, 9)
+            Divider().opacity(0.32)
+            ScrollView {
+                VStack(spacing: spacing) {
+                    content
+                }
+                .padding(.horizontal, 14)
+                .padding(.top, 10)
+                .padding(.bottom, 14)
+            }
+            .scrollIndicators(.hidden)
+        }
+    }
+}
+
 // 各来源页共用的轻量展示原语。只统一稳定的视觉结构，不试图把不同工具的
 // Token、会话与配额语义塞进一个万能 Dashboard。
 struct SourceDashboardHeader: View {
+    @Environment(\.sourceSwitcher) private var sourceSwitcher
     let icon: String
     let title: String
     let color: Color
@@ -18,42 +65,103 @@ struct SourceDashboardHeader: View {
     var onOpenPlatform: (() -> Void)?
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             if let onBack {
-                SourceDashboardIconButton(name: "chevron.left", help: "返回上一页", action: onBack)
+                SourceDashboardIconButton(
+                    name: "chevron.left",
+                    help: "返回上一页",
+                    shortcutHint: "⌘[",
+                    action: onBack
+                )
+                .keyboardShortcut("[", modifiers: .command)
             }
-            Image(systemName: icon)
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(color)
-            Text(title).font(Theme.pageTitleFont)
+            SectionIconBadge(icon: icon, color: color, size: 26, iconSize: 13)
+            titleControl
             if let process {
                 RunningBadge(snapshot: process, showCount: showProcessCount)
             }
-            Spacer()
-            if let onOpenPlatform {
-                SourceDashboardIconButton(
-                    name: "globe", help: "打开 DeepSeek 开放平台", action: onOpenPlatform)
+            Spacer(minLength: 4)
+            GlassToolbarGroup(spacing: 6) {
+                if let onOpenPlatform {
+                    SourceDashboardIconButton(
+                        name: "globe", help: "打开 DeepSeek 开放平台", action: onOpenPlatform)
+                }
+                if let onRefresh {
+                    SourceDashboardIconButton(
+                        name: "arrow.clockwise", help: "刷新数据",
+                        shortcutHint: "⌘R",
+                        refreshing: refreshing, action: onRefresh)
+                        .keyboardShortcut("r", modifiers: .command)
+                }
+                if let onSettings {
+                    SourceDashboardIconButton(
+                        name: "gearshape", help: "打开设置",
+                        shortcutHint: "⌘,",
+                        action: onSettings)
+                        .keyboardShortcut(",", modifiers: .command)
+                }
             }
-            if let onRefresh {
-                SourceDashboardIconButton(
-                    name: "arrow.clockwise", help: "刷新数据",
-                    refreshing: refreshing, action: onRefresh)
+        }
+    }
+
+    @ViewBuilder
+    private var titleControl: some View {
+        if let switcher = sourceSwitcher, switcher.available.count > 1 {
+            Menu {
+                ForEach(switcher.available, id: \.self) { provider in
+                    Button {
+                        if provider != switcher.current {
+                            switcher.onSelect(provider)
+                        }
+                    } label: {
+                        HStack {
+                            Text(provider.rawValue)
+                            if provider == switcher.current {
+                                Image(systemName: "checkmark")
+                            }
+                        }
+                    }
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Text(title)
+                        .font(Theme.pageTitleFont)
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(.tertiary)
+                }
+                .contentShape(Rectangle())
             }
-            if let onSettings {
-                SourceDashboardIconButton(name: "gearshape", help: "打开设置", action: onSettings)
-            }
+            .menuStyle(.borderlessButton)
+            .fixedSize(horizontal: false, vertical: true)
+            .help("快速切换其他已启用来源")
+            .accessibilityIdentifier("TokenMeter.SourceSwitcher")
+        } else {
+            Text(title)
+                .font(Theme.pageTitleFont)
+                .lineLimit(1)
         }
     }
 }
 
-// 图标按钮统一原语：28×28 热区、悬停加深、可选 tooltip 与刷新中状态。
+// 图标按钮统一原语：28×28 热区、圆形 Liquid Glass 按钮（macOS 26+）与悬停加深。
 // 全 app 的裸图标按钮都应走这里，不再各自手写 Button + .plain。
 struct SourceDashboardIconButton: View {
     let name: String
     var help: String? = nil
+    var shortcutHint: String? = nil
     var refreshing = false
+    var prominentGlass = true
     let action: () -> Void
     @State private var hovering = false
+
+    private var resolvedHelp: String? {
+        guard let help else { return nil }
+        guard let shortcutHint else { return help }
+        return "\(help)（\(shortcutHint)）"
+    }
 
     var body: some View {
         Button(action: action) {
@@ -62,17 +170,34 @@ struct SourceDashboardIconButton: View {
                     ProgressView().controlSize(.small)
                 } else {
                     Image(systemName: name)
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(hovering ? Color.primary : Color.secondary)
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(hovering ? Color.primary : Color.primary.opacity(0.68))
                 }
             }
             .frame(width: Theme.minimumControlSize, height: Theme.minimumControlSize)
+            .modifier(IconButtonChrome(prominentGlass: prominentGlass, hovering: hovering))
         }
         .buttonStyle(.borderless)
-        .contentShape(Rectangle())
+        .focusEffectDisabled()
+        .contentShape(Circle())
         .onHover { hovering = $0 }
-        .modifier(OptionalHelp(text: help))
+        .modifier(OptionalHelp(text: resolvedHelp))
         .accessibilityLabel(help ?? "")
+    }
+}
+
+private struct IconButtonChrome: ViewModifier {
+    let prominentGlass: Bool
+    let hovering: Bool
+
+    func body(content: Content) -> some View {
+        if prominentGlass {
+            content.glassCircleChrome(hovering: hovering)
+        } else {
+            content.background(
+                Circle().fill(Color.primary.opacity(hovering ? 0.08 : 0))
+            )
+        }
     }
 }
 
@@ -82,8 +207,14 @@ struct DashboardExportButton: View {
     let action: () -> Void
 
     var body: some View {
-        SourceDashboardIconButton(name: "square.and.arrow.down", help: help, action: action)
-            .disabled(disabled)
+        // 卡片内导出按钮保持轻量化，避免在内容层与玻璃导航栏争抢注意力（Apple HIG）
+        SourceDashboardIconButton(
+            name: "square.and.arrow.down",
+            help: help,
+            prominentGlass: false,
+            action: action
+        )
+        .disabled(disabled)
     }
 }
 
@@ -204,7 +335,8 @@ struct SourceHourChart: View {
                             x: .value("小时", bar.hour),
                             y: .value("Token", bar.tokens)
                         )
-                        .foregroundStyle(color.opacity(bar.tokens > 0 ? 0.9 : 0.2))
+                        .foregroundStyle(color.opacity(bar.tokens > 0 ? 0.92 : 0.16))
+                        .cornerRadius(2.5)
                     }
                     HoverHourRule(hour: hoverHour)
                 }
@@ -247,9 +379,10 @@ struct SourceHourCard: View {
     var body: some View {
         Card {
             VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Label("今日分时（Token）", systemImage: "clock")
-                        .font(.system(size: 12, weight: .semibold))
+                HStack(spacing: 8) {
+                    SectionIconBadge(icon: "clock", color: color, size: 22, iconSize: 11)
+                    Text("今日分时（Token）")
+                        .font(Theme.cardTitleFont)
                     Spacer()
                     DashboardExportButton(
                         help: "导出今日分时 CSV（逐小时一行，附口径行）",
@@ -292,7 +425,9 @@ struct SourceMetric: View {
 
     var body: some View {
         VStack(spacing: 2) {
-            Text(value).font(.system(size: 14, weight: .semibold, design: .rounded))
+            Text(value)
+                .font(.system(size: 14, weight: .semibold, design: .rounded))
+                .monospacedDigit()
             Text(title).font(.system(size: 11)).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
@@ -307,9 +442,15 @@ struct ChangeBadge: View {
     var body: some View {
         Group {
             if let change {
-                Text("\(change >= 0 ? "↑" : "↓") \(Fmt.percent(abs(change)))")
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
-                    .foregroundStyle(change >= 0 ? .red : .green)
+                let isUp = change >= 0
+                let tint: Color = isUp ? .red : .green
+                Text("\(isUp ? "↑" : "↓") \(Fmt.percent(abs(change)))")
+                    .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(tint)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(tint.opacity(0.12), in: Capsule())
             } else {
                 Text("—")
                     .font(.system(size: 11)).foregroundStyle(.secondary)

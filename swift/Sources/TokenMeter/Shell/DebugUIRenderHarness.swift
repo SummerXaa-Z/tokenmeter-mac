@@ -1505,11 +1505,12 @@ enum DebugUIRenderHarness {
 
         func hosting<V: View>(_ view: V, height: CGFloat = Theme.panelHeight) -> NSView {
             // cacheDisplay 只渲染视图树本身，页面不自带底色（真实 app 里由
-            // popover 窗口背景提供），离屏导出必须在这里补上等价底色。
+            // popover 窗口背景提供），离屏导出必须在这里补上等价分组画布底色。
             // usageNow 用渲染时钟：真实 app 由 RootView 注入，漏注时视图
             // 会各自落回 Date() 默认值，同构建两轮渲染就不可比。
             return makeViewportHost(view
-                .background(Color(nsColor: .windowBackgroundColor))
+                .background(PopoverBackdropView())
+                .environment(\.isOffscreenRender, true)
                 .environment(\.usageNow, PreviewData.renderNow)
                 .environmentObject(appState)
                 .environmentObject(historyReader), height: height)
@@ -1570,13 +1571,13 @@ enum DebugUIRenderHarness {
                 OverviewView(
                     range: .month, sources: Provider.allCases,
                     onOpenSource: { _ in }, onSettings: {}),
-                height: 2330)),
+                height: 2740)),
             // 1D 档总览:hero 的"今日 vs 近 7 天日均"等只在 1D 出现
             ("overview-day-full", hosting(
                 OverviewView(
                     range: .day, sources: Provider.allCases,
                     onOpenSource: { _ in }, onSettings: {}),
-                height: 2270)),
+                height: 2680)),
             // 来源页整页高度导出:600pt 视口下滚动区折叠线以下的内容
             // (如历史环比卡)在普通页面渲染里永远看不到
             ("claude-full", hosting(

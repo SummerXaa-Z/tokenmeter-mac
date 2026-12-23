@@ -138,8 +138,9 @@ struct OverviewHeatmapCard: View {
         return Card {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
-                    Label("用量热力图", systemImage: "square.grid.3x3")
-                        .font(.system(size: 12, weight: .semibold))
+                    SectionIconBadge(icon: "square.grid.3x3", color: Theme.brand, size: 22, iconSize: 11)
+                    Text("用量热力图")
+                        .font(Theme.cardTitleFont)
                         .fixedSize(horizontal: true, vertical: false)
                     Spacer(minLength: 8)
                     // 导出当前窗口热力图数据（粒度/窗口/翻页与界面一致）为 CSV

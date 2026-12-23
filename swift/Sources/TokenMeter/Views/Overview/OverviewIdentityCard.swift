@@ -37,18 +37,23 @@ struct OverviewProfileCard: View {
     var body: some View {
         OverviewSection {
             VStack(alignment: .leading, spacing: 9) {
-                Label("个人 AI 画像", systemImage: "person.crop.circle.badge.checkmark")
-                    .font(.system(size: 12, weight: .semibold))
+                HStack(spacing: 8) {
+                    SectionIconBadge(icon: "person.crop.circle.badge.checkmark", color: Theme.brand, size: 22, iconSize: 11)
+                    Text("个人 AI 画像")
+                        .font(Theme.cardTitleFont)
+                }
 
-                HStack(spacing: 0) {
-                    stat(activeDaysText, "活跃天数")
-                    stat("\(profile.currentStreak)天", "当前连续")
-                    stat(
-                        profile.primarySource?.overviewName ?? "—",
-                        profile.primaryShare.map { "主力 \(Int(($0 * 100).rounded()))%" }
-                            ?? "主力工具"
-                    )
-                    stat("\(Fmt.int(profile.rangeSessions))", "\(range.scopeTitle)会话")
+                InsetSurface(padding: 8) {
+                    HStack(spacing: 0) {
+                        stat(activeDaysText, "活跃天数")
+                        stat("\(profile.currentStreak)天", "当前连续")
+                        stat(
+                            profile.primarySource?.overviewName ?? "—",
+                            profile.primaryShare.map { "主力 \(Int(($0 * 100).rounded()))%" }
+                                ?? "主力工具"
+                        )
+                        stat("\(Fmt.int(profile.rangeSessions))", "\(range.scopeTitle)会话")
+                    }
                 }
 
                 if !profile.badges.isEmpty {
@@ -95,6 +100,7 @@ struct OverviewProfileCard: View {
         VStack(spacing: 2) {
             Text(value)
                 .font(.system(size: 12, weight: .semibold, design: .rounded))
+                .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
             Text(label).font(.system(size: 11)).foregroundStyle(.secondary)

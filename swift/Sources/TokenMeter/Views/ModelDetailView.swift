@@ -30,12 +30,10 @@ struct ModelDetailView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            header.padding(14)
-            ScrollView {
-                detailContent.padding(.horizontal, 14).padding(.bottom, 14)
-            }
-            .scrollIndicators(.automatic)
+        SourceDashboardPage(spacing: 12) {
+            header
+        } content: {
+            detailContent
         }
     }
 

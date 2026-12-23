@@ -142,4 +142,148 @@ final class SubscriptionQuotaAlertTests: XCTestCase {
         // critical 必然也是 warn 线内
         XCTAssertTrue(SubscriptionQuotaAlert.isWarn(5))
     }
+
+    // MARK: - 跨平台最紧绷窗口 / 状态栏仪表 / 今日 API 等价文案
+
+    func testTightestWindowPicksLowestActiveAcrossSourcesAndIgnoresExpired() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let iso = ISO8601DateFormatter()
+        let codex = CodexRateLimits(
+            limitId: "codex",
+            limitName: nil,
+            primary: CodexRateWindow(
+                usedPercent: 40,
+                windowMinutes: 300,
+                resetsAt: now.addingTimeInterval(3 * 3600)
+            ),
+            secondary: CodexRateWindow(
+                usedPercent: 95,
+                windowMinutes: 10_080,
+                resetsAt: now.addingTimeInterval(-60) // 已过期，不能入选
+            ),
+            planType: "pro",
+            asOf: now
+        )
+        let antigravity = AntigravityQuotaSnapshot(
+            description: "Account quota",
+            groups: [
+                .init(
+                    name: "Gemini Models",
+                    description: nil,
+                    buckets: [
+                        .init(
+                            id: "g-5h",
+                            name: "5h",
+                            window: "5h",
+                            remainingFraction: 0.18,
+                            resetTime: iso.string(from: now.addingTimeInterval(2 * 3600))
+                        ),
+                    ]
+                ),
+            ],
+            fetchedAt: now
+        )
+        let snapshot = SubscriptionQuotaSnapshot(
+            codex: codex, antigravity: antigravity, now: now
+        )
+        let tightest = SubscriptionQuotaAlert.tightestWindow(in: snapshot, now: now)
+        XCTAssertEqual(tightest?.source, SubscriptionQuotaSource.antigravity)
+        XCTAssertEqual(tightest?.displayName, "Antigravity · Gemini Models")
+        XCTAssertEqual(tightest?.periodLabel, "5小时")
+        XCTAssertEqual(tightest?.remainingPercent ?? -1, 18, accuracy: 0.001)
+        XCTAssertEqual(tightest?.needsAttention, true)
+        XCTAssertEqual(tightest?.isCritical, false)
+    }
+
+    func testTightestWindowStaysCalmWhenHealthyAndOnPace() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let codex = CodexRateLimits(
+            limitId: "codex",
+            limitName: nil,
+            primary: CodexRateWindow(
+                usedPercent: 10,
+                windowMinutes: 300,
+                resetsAt: now.addingTimeInterval(4 * 3600)
+            ),
+            secondary: nil,
+            planType: "pro",
+            asOf: now
+        )
+        let snapshot = SubscriptionQuotaSnapshot(codex: codex, now: now)
+        let tightest = SubscriptionQuotaAlert.tightestWindow(in: snapshot, now: now)
+        XCTAssertNotNil(tightest)
+        XCTAssertEqual(tightest?.remainingPercent ?? -1, 90, accuracy: 0.001)
+        XCTAssertEqual(tightest?.needsAttention, false)
+        XCTAssertEqual(tightest?.isCritical, false)
+    }
+
+    func testStatusGaugeSymbolBuckets() {
+        XCTAssertEqual(SubscriptionQuotaAlert.statusGaugeSymbol(remainingPercent: nil), "gauge.with.dots.needle.50percent")
+        XCTAssertEqual(SubscriptionQuotaAlert.statusGaugeSymbol(remainingPercent: 8), "gauge.with.dots.needle.0percent")
+        XCTAssertEqual(SubscriptionQuotaAlert.statusGaugeSymbol(remainingPercent: 30), "gauge.with.dots.needle.33percent")
+        XCTAssertEqual(SubscriptionQuotaAlert.statusGaugeSymbol(remainingPercent: 55), "gauge.with.dots.needle.50percent")
+        XCTAssertEqual(SubscriptionQuotaAlert.statusGaugeSymbol(remainingPercent: 75), "gauge.with.dots.needle.67percent")
+        XCTAssertEqual(SubscriptionQuotaAlert.statusGaugeSymbol(remainingPercent: 95), "gauge.with.dots.needle.100percent")
+    }
+
+    func testMenubarCostTextDistinguishesUnpricedPartialAndFull() {
+        let estimator = APICostEstimator(snapshots: [
+            .init(
+                model: "known-model",
+                aliases: [],
+                effectiveFrom: "2026-01-01",
+                currency: "USD",
+                perMillion: .init(newInput: 10, cachedInput: 0, cacheCreation: 0, output: 0, reasoningOutput: nil)
+            ),
+            .init(
+                model: "free-model",
+                aliases: [],
+                effectiveFrom: "2026-01-01",
+                currency: "USD",
+                perMillion: .init(newInput: 0, cachedInput: 0, cacheCreation: 0, output: 0, reasoningOutput: nil)
+            ),
+        ])
+        let date = "2026-12-23"
+
+        let empty = APIReferenceCostSummary(samples: [], estimator: estimator, referenceDate: date)
+        XCTAssertEqual(SubscriptionQuotaAlert.menubarCostText(summary: empty), "—")
+
+        let allUnpriced = APIReferenceCostSummary(
+            samples: [.init(model: "private-unpriced", tokens: ModelTokenTally(input: 500_000).breakdown)],
+            estimator: estimator,
+            referenceDate: date
+        )
+        XCTAssertEqual(SubscriptionQuotaAlert.menubarCostText(summary: allUnpriced), "—")
+
+        let knownFree = APIReferenceCostSummary(
+            samples: [.init(model: "free-model", tokens: ModelTokenTally(input: 500_000).breakdown)],
+            estimator: estimator,
+            referenceDate: date
+        )
+        XCTAssertEqual(SubscriptionQuotaAlert.menubarCostText(summary: knownFree), "$0.00")
+
+        let partial = APIReferenceCostSummary(
+            samples: [
+                .init(model: "known-model", tokens: ModelTokenTally(input: 425_000).breakdown),
+                .init(model: "private-unpriced", tokens: ModelTokenTally(input: 500_000).breakdown),
+            ],
+            estimator: estimator,
+            referenceDate: date
+        )
+        XCTAssertEqual(SubscriptionQuotaAlert.menubarCostText(summary: partial), "≥$4.25")
+
+        let full = APIReferenceCostSummary(
+            samples: [.init(model: "known-model", tokens: ModelTokenTally(input: 1_250_000).breakdown)],
+            estimator: estimator,
+            referenceDate: date
+        )
+        XCTAssertEqual(SubscriptionQuotaAlert.menubarCostText(summary: full), "$12.50")
+
+        let large = APIReferenceCostSummary(
+            samples: [.init(model: "known-model", tokens: ModelTokenTally(input: 12_840_000).breakdown)],
+            estimator: estimator,
+            referenceDate: date
+        )
+        XCTAssertEqual(SubscriptionQuotaAlert.menubarCostText(summary: large), "$128")
+    }
 }
