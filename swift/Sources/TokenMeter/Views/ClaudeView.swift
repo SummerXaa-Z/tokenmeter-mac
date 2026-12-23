@@ -41,7 +41,7 @@ struct ClaudeView: View {
     private var header: some View {
         SourceDashboardHeader(
             icon: "sparkles",
-            title: "Claude Monitor",
+            title: "Claude",
             color: Theme.claude,
             process: state.claude.proc,
             refreshing: state.claude.loading,
@@ -55,8 +55,8 @@ struct ClaudeView: View {
     private func todayCard(_ r: ClaudeUsageResult) -> some View {
         Card {
             VStack(alignment: .leading, spacing: 8) {
-                Label("今日用量", systemImage: "sun.max")
-                    .font(.system(size: 12, weight: .semibold))
+                Text("今日用量")
+                    .font(Theme.cardTitleFont)
                 let t = r.day(on: DateUtil.key(now))
                 HStack(spacing: 0) {
                     SourceMetric(title: "Token", value: (t?.totalTokens).map(Fmt.tokensShort) ?? "—")
@@ -107,8 +107,8 @@ struct ClaudeView: View {
         let c = r.weekCompare
         return Card {
             VStack(alignment: .leading, spacing: 8) {
-                Label("独立周对比（本周 vs 上周）", systemImage: "arrow.up.arrow.down")
-                    .font(.system(size: 12, weight: .semibold))
+                Text("独立周对比（本周 vs 上周）")
+                    .font(Theme.cardTitleFont)
                 compareRow("Token", Fmt.tokensShort(c.thisTotalTokens),
                            Fmt.tokensShort(c.lastTotalTokens), c.totalChange)
                 compareRow("请求", Fmt.int(c.thisMessageCount),
@@ -144,8 +144,8 @@ struct ClaudeView: View {
     private func modelCard(_ r: ClaudeUsageResult) -> some View {
         Card {
             VStack(alignment: .leading, spacing: 8) {
-                Label("模型分布（近 7 天）", systemImage: "cpu")
-                    .font(.system(size: 12, weight: .semibold))
+                Text("模型分布（近 7 天）")
+                    .font(Theme.cardTitleFont)
                 if r.models.isEmpty {
                     Text("暂无数据").font(.system(size: 11)).foregroundStyle(.secondary)
                 } else {
@@ -162,8 +162,8 @@ struct ClaudeView: View {
     private func projectCard(_ r: ClaudeUsageResult) -> some View {
         Card {
             VStack(alignment: .leading, spacing: 8) {
-                Label("项目分布（近 7 天）", systemImage: "folder")
-                    .font(.system(size: 12, weight: .semibold))
+                Text("项目分布（近 7 天）")
+                    .font(Theme.cardTitleFont)
                 if r.projects.isEmpty {
                     Text("暂无数据").font(.system(size: 11)).foregroundStyle(.secondary)
                 } else {

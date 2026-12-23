@@ -33,7 +33,7 @@ struct QwenCodeView: View {
     private var header: some View {
         SourceDashboardHeader(
             icon: "q.circle",
-            title: "Qwen Code Monitor",
+            title: "Qwen Code",
             color: Theme.qwen,
             process: state.qwen.proc,
             refreshing: state.qwen.loading,
@@ -47,8 +47,8 @@ struct QwenCodeView: View {
         let today = result.day(on: DateUtil.key(now))
         return Card {
             VStack(alignment: .leading, spacing: 8) {
-                Label("今日用量", systemImage: "sun.max")
-                    .font(.system(size: 12, weight: .semibold))
+                Text("今日用量")
+                    .font(Theme.cardTitleFont)
                 HStack(spacing: 0) {
                     SourceMetric(title: "Token", value: (today?.totalTokens).map(Fmt.tokensShort) ?? "—")
                     SourceMetric(title: "请求", value: (today?.messageCount).map(Fmt.int) ?? "—")
@@ -107,8 +107,8 @@ struct QwenCodeView: View {
     private func modelsCard(_ result: QwenCodeUsageResult) -> some View {
         Card {
             VStack(alignment: .leading, spacing: 8) {
-                Label("模型分布（近 7 天）", systemImage: "cpu")
-                    .font(.system(size: 12, weight: .semibold))
+                Text("模型分布（近 7 天）")
+                    .font(Theme.cardTitleFont)
                 if result.models.isEmpty {
                     Text("暂无数据").font(.system(size: 11)).foregroundStyle(.secondary)
                 } else {

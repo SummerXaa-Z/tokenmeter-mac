@@ -37,11 +37,8 @@ struct OverviewProfileCard: View {
     var body: some View {
         OverviewSection {
             VStack(alignment: .leading, spacing: 9) {
-                HStack(spacing: 8) {
-                    SectionIconBadge(icon: "person.crop.circle.badge.checkmark", color: Theme.brand, size: 22, iconSize: 11)
-                    Text("个人 AI 画像")
-                        .font(Theme.cardTitleFont)
-                }
+                Text("个人 AI 画像")
+                    .font(Theme.cardTitleFont)
 
                 InsetSurface(padding: 8) {
                     HStack(spacing: 0) {
@@ -68,24 +65,6 @@ struct OverviewProfileCard: View {
                                 .background(.quaternary, in: Capsule())
                         }
                     }
-                }
-
-                Divider()
-                if let rate = profile.cacheHitRate {
-                    HStack {
-                        Text("\(range.scopeTitle)输入缓存复用")
-                            .font(.system(size: 11)).foregroundStyle(.secondary)
-                        Spacer()
-                        Text("\(Int((rate * 100).rounded()))%")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(Theme.hit)
-                    }
-                    QuotaBar(progress: rate, tint: Theme.hit)
-                    Text("缓存读取 \(Fmt.tokensShort(profile.cachedInputTokens)) · 非缓存输入 \(Fmt.tokensShort(profile.nonCachedInputTokens)) · 按模型明细统计，不含 Cursor")
-                        .font(.system(size: 10)).foregroundStyle(.tertiary)
-                } else {
-                    Text("\(range.scopeTitle)暂无输入缓存明细；刷新本地来源后生成，数据只保存在本机。")
-                        .font(.system(size: 11)).foregroundStyle(.secondary)
                 }
             }
         }

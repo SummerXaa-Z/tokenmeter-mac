@@ -92,8 +92,8 @@ struct SourceWeekCompareCard: View {
         return Card {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Label("独立周期对比 · \(period.title)", systemImage: "arrow.up.arrow.down")
-                        .font(.system(size: 12, weight: .semibold))
+                    Text("独立周期对比 · \(period.title)")
+                        .font(Theme.cardTitleFont)
                     Spacer()
                     Picker("周期", selection: $period) {
                         Text("周").tag(PeriodCompare.Period.week)
@@ -137,8 +137,9 @@ struct SourceWeekCompareCard: View {
                     Text("今日尚未完成成功读取；本期仅展示已有记录，涨跌暂不计算。")
                         .font(Theme.footnoteFont).foregroundStyle(.secondary)
                 }
-                Text("\(period.footnote)；数据来自本机按天历史。")
+                Text(period.footnote)
                     .font(Theme.footnoteFont).foregroundStyle(.secondary)
+                    .help("数据来自本机按天历史")
             }
         }
     }
@@ -228,8 +229,8 @@ struct SourceHistoryTrendCard: View {
         return Card {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
-                    Label("\(range.scopeTitle) Token · \(granularity.rawValue)", systemImage: "chart.bar.fill")
-                        .font(.system(size: 12, weight: .semibold))
+                    Text("\(range.scopeTitle) Token · \(granularity.rawValue)")
+                        .font(Theme.cardTitleFont)
                     Spacer()
                     if !followsEntryRange {
                         Picker("范围", selection: $range) {

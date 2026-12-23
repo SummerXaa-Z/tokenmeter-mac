@@ -1,5 +1,18 @@
 # Changelog
 
+## v3.87.1 — 2026-12-24 — 376pt 窄版精修 · 统一纯中性视觉系统 · 设置控件紧凑化 · 清理冗余提示与滚槽修复
+
+- **更利落的 `376 × 600` 弹窗与纯中性 Liquid Glass 材质**：将面板宽度从 `420pt` 收窄至 `376pt`（`AppDelegate` 改用 `Theme.panelWidth`/`Theme.panelHeight`，同步适配热力图 26 周/1 年/2 年格宽与订阅月费行宽）；撤掉顶栏蓝紫光晕与卡片发光底纹，改用纯中性画布与统一 `12pt` 圆角微描边卡片、`5pt` 进度条，并调轻顶栏分割线（`0.14` 透明度）。
+- **视觉语言全面统一与图表暗黑坐标轴修复**：
+  - 统一移除堆叠在各卡片左侧的彩色方块图标与来源页 `Monitor` 后缀，总览、设置与 10 个来源页全部采用一致的纯文字卡片标题层级；修复 `Codex` 卡片 `0秒钟后` 改为 `刚刚`、`SourceTrendCard` 隐藏冗余的 `范围` 标签。
+  - 修复暗黑模式下 Swift Charts Y 轴（`tokenYAxis`/`numericYAxis`）发暗与 X 轴（`0时`、`周内节律`）发橘问题，改为按 `colorScheme` 明确解析的中性高对比坐标轴色。
+  - 重排「订阅剩余量」为单左轴对齐 + 满宽进度条，且支持点击 Codex / Kimi Code / Antigravity 配额组直接跳转对应来源页；总览英雄卡隐藏无意义的零值缓存条、将多源刷新中行折叠为单行轻量提示，并删掉「个人 AI 画像」重复的缓存条；Skills 榜来源胶囊改为与名称同行排列。
+- **设置页紧凑化、单行分段栏与全面去噪**：
+  - 设置内容区统一 `.controlSize(.small)`，所有开关改为 `.controlSize(.mini)` 并齐右对齐；原两行不对称 7 枚分区胶囊收拢为与总览同构的单行 7 项等宽玻璃分段栏（`全部 | 来源 | 账户 | 订阅 | 提醒 | 刷新 | 工具`）；导出分段器补 `.labelsHidden()`、自定义日期补 `displayedComponents: .date` 去掉无用时间段。
+  - 全面清理总览、设置与各来源页重复冗长的说明/免责/常驻悬停教程文案（细节收进 `.help` 悬停提示或折叠口径，保留缺价、200 条有界样本和报错等关键边界提示）；排行榜悬停说明行改为 `14pt` 透明固定占位，空闲零噪音且悬停不引起下方控件跳动。
+- **原生体验收口**：新增 `ScrollIndicatorHider` 在 `viewDidMoveToSuperview` / `viewDidMoveToWindow` / `layout` 与首帧主线程周期关闭 `enclosingScrollView` 传统黑色滚动槽（外接鼠标模式下也无右侧黑条，滚轮与触控板流畅滚动）；右键菜单栏图标升级为「打开总览 / 立即刷新 / 设置… /（启用时）打开 DeepSeek 开放平台 / 退出」。
+- **验证与限制**：`TokenMeterTests` 800/800 通过；`TokenMeterUI` XCUITest 9/9 通过（验证 `376pt` 布局边界、真实液态玻璃首帧/复用弹窗无滚动槽、设置页单行分区切换与菜单栏模式选择）；离屏渲染确定性闸门 128/128 张明暗夹具同构建两跑逐字节一致；Release 元数据验证通过（`v3.87.1`、`com.deepseek.monitor.mac`、`arm64`）。本机无 Developer ID 证书，发行 DMG 为 ad-hoc 签名且未公证。
+
 ## v3.87.0 — 2026-12-23 — Apple Liquid Glass 视觉重构 · 吸顶玻璃顶栏 · 快捷键 · 菜单栏最紧绷额度与实时预览
 
 - **原生 Apple Liquid Glass 视觉系统（macOS 26+，兼容 macOS 14–15）**：重构 `Theme.swift` 与 `PopoverBackdropView`，移除 `RootView` / `OverviewView` 不透明背景以释放原生 `NSPopover` 液态玻璃通透质感（`macOS 14–15` 自动回退 `NSVisualEffectView`，支持系统「降低透明度」无障碍模式）；顶部收拢为一体化 46pt 吸顶 Liquid Glass 控制栏（`GlassEffectContainer` + `.glassEffect(.regular)` 分段胶囊与 `.glassEffect(.regular.interactive())` 圆形刷新/设置/返回按钮），并统一总览、10 个来源页、3 个详情页与设置页为 `14pt` 连续圆角分层卡片、6pt 渐变粗胶囊进度条（`QuotaBar`）与柔和染色图标徽章（`SectionIconBadge`）。

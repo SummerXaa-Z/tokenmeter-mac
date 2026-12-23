@@ -13,13 +13,10 @@ struct SettingsRuntimeSection: View {
                     get: { state.autoRefreshEnabled },
                     set: { state.setAutoRefresh($0) }
                 )) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Label("自动刷新", systemImage: "arrow.clockwise")
-                            .font(.system(size: 12, weight: .semibold))
-                        Text("刷新已启用来源；订阅额度与本地 Kimi 用量彼此独立")
-                            .font(.system(size: 11)).foregroundStyle(.secondary)
-                    }
+                    Label("自动刷新", systemImage: "arrow.clockwise")
+                        .font(.system(size: 12, weight: .semibold))
                 }
+                .help("定时刷新已启用来源；订阅额度与本地用量彼此独立")
                 Picker("间隔", selection: Binding(
                     get: { state.refreshIntervalSeconds },
                     set: { state.setRefreshInterval($0) }
@@ -37,12 +34,8 @@ struct SettingsRuntimeSection: View {
                     get: { interaction.autostartOn },
                     set: { enabled in interaction.autostartOn = Autostart.apply(enabled) }
                 )) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Label("登录时启动", systemImage: "power")
-                            .font(.system(size: 12, weight: .semibold))
-                        Text("登录 macOS 后自动运行 TokenMeter")
-                            .font(.system(size: 11)).foregroundStyle(.secondary)
-                    }
+                    Label("登录时启动", systemImage: "power")
+                        .font(.system(size: 12, weight: .semibold))
                 }
             }
         }

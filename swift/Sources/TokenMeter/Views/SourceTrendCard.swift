@@ -63,8 +63,7 @@ struct SourceTrendCard: View {
         }
         return Card {
             VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
-                    SectionIconBadge(icon: "chart.bar.fill", color: source.overviewColor, size: 22, iconSize: 11)
+                HStack(spacing: 6) {
                     Text("\(range.scopeTitle) Token · \(granularity.rawValue)")
                         .font(Theme.cardTitleFont)
                         .lineLimit(1)
@@ -75,9 +74,11 @@ struct SourceTrendCard: View {
                             Text(item.title).tag(item)
                         }
                     }
+                    .labelsHidden()
+                    .accessibilityLabel("趋势范围")
                     .pickerStyle(.segmented)
                     .controlSize(.mini)
-                    .frame(width: 104)
+                    .frame(width: 96)
                     }
                     // 导出当前档逐日分量 CSV(与图例同列,附口径行);
                     // 七页共用此卡,一处加上全部来源页受益

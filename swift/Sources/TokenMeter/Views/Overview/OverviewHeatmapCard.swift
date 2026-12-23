@@ -10,7 +10,7 @@ import AppKit
 // 纯本机按天历史渲染，悬停查看当日/当周/当月数值。
 struct OverviewHeatmapCard: View {
     @EnvironmentObject private var historyReader: HistorySnapshotReader
-    // 热力图窗口档位:13 周为默认档;26 周档格宽收窄到 11pt 以容纳双倍列数
+    // 热力图窗口档位:13 周为默认档;26 周档格宽收窄到 10pt（1.5pt 间距）以容纳双倍列数
     enum Span: Int, CaseIterable {
         case quarter = 13
         case half = 26
@@ -80,10 +80,13 @@ struct OverviewHeatmapCard: View {
         Theme.brand,
     ]
     private static let quarterCellWidth: CGFloat = 13
-    private static let halfCellWidth: CGFloat = 11
+    private static let halfCellWidth: CGFloat = 10
     private static let cellHeight: CGFloat = 11
     private var cellWidth: CGFloat {
         span == .half ? Self.halfCellWidth : Self.quarterCellWidth
+    }
+    private var columnGap: CGFloat {
+        span == .half ? 1.5 : 2
     }
 
     var body: some View {
@@ -137,8 +140,7 @@ struct OverviewHeatmapCard: View {
         }
         return Card {
             VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
-                    SectionIconBadge(icon: "square.grid.3x3", color: Theme.brand, size: 22, iconSize: 11)
+                HStack(spacing: 6) {
                     Text("用量热力图")
                         .font(Theme.cardTitleFont)
                         .fixedSize(horizontal: true, vertical: false)
@@ -168,7 +170,7 @@ struct OverviewHeatmapCard: View {
                     .accessibilityLabel("粒度")
                     .pickerStyle(.segmented)
                     .controlSize(.small)
-                    .frame(width: 120)
+                    .frame(width: 112)
                     Spacer(minLength: 8)
                     if isMonth {
                         Picker("热力图窗口", selection: $monthSpan) {
@@ -180,7 +182,7 @@ struct OverviewHeatmapCard: View {
                         .accessibilityLabel("热力图窗口")
                         .pickerStyle(.segmented)
                         .controlSize(.small)
-                        .frame(width: 96)
+                        .frame(width: 92)
                     } else {
                         Picker("热力图窗口", selection: $span) {
                             ForEach(OverviewHeatmapCard.Span.allCases, id: \.self) { item in
@@ -191,7 +193,7 @@ struct OverviewHeatmapCard: View {
                         .accessibilityLabel("热力图窗口")
                         .pickerStyle(.segmented)
                         .controlSize(.small)
-                        .frame(width: 128)
+                        .frame(width: 112)
                     }
                 }
                 if !hasUsage {
@@ -220,15 +222,15 @@ struct OverviewHeatmapCard: View {
                         Text("多")
                             .font(Theme.footnoteFont).foregroundStyle(.secondary)
                         if (isMonth ? monthOffset : weekOffset) == 0, streak >= 2 {
-                            Text("· 当前连续 \(streak) 天")
+                            Text("· 连续 \(streak) 天")
                                 .font(Theme.footnoteFont).foregroundStyle(.secondary)
                         }
-                        Spacer(minLength: 0)
+                        Spacer(minLength: 4)
+                        if let markerNote = currentBucketLegendNote {
+                            Text(markerNote)
+                                .font(Theme.footnoteFont).foregroundStyle(.tertiary)
+                        }
                     }
-                    Text(footnoteText)
-                        .font(Theme.footnoteFont).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
                     // 导出反馈行:保存面板点完「存储」后卡内可见落盘结果
                     ExportFeedbackLine(status: exportStatus)
                 }
@@ -353,20 +355,14 @@ struct OverviewHeatmapCard: View {
         }
     }
 
-    private var footnoteText: String {
+    private var currentBucketLegendNote: String? {
         if granularity == .month {
-            return monthOffset == 0
-                ? "近 \(monthSpan.rawValue) 个月 · 月合计 · 悬停查值 · 描边为本月（进行中）"
-                : "月合计 · 悬停查值"
+            return monthOffset == 0 ? "描边为本月" : nil
         }
         if granularity == .week {
-            return weekOffset == 0
-                ? "近 \(span.rawValue) 周 · 周合计 · 悬停查值 · 描边为本周"
-                : "周合计 · 悬停查值"
+            return weekOffset == 0 ? "描边为本周" : nil
         }
-        return weekOffset == 0
-            ? "近 \(span.rawValue) 周 · 悬停查值 · 描边为今天"
-            : "悬停查值"
+        return weekOffset == 0 ? "描边为今天" : nil
     }
 
     // 月视图:每个自然月折成一块纵向长条,高度与日历格的整列一致(切换不跳动);
@@ -422,7 +418,7 @@ struct OverviewHeatmapCard: View {
     }
 
     private var monthGap: CGFloat { monthSpan == .twoYears ? 2 : 3 }
-    private var monthBarWidth: CGFloat { monthSpan == .twoYears ? 11 : 24 }
+    private var monthBarWidth: CGFloat { monthSpan == .twoYears ? 10 : 22 }
 
     // 周视图:每周折成一块纵向长条,高度与日历格的整列一致(切换不跳动);
     // 颜色按周合计的分位分档,月份标签与日视图同一列对齐
@@ -431,7 +427,7 @@ struct OverviewHeatmapCard: View {
         return HStack(alignment: .top, spacing: 6) {
             Color.clear.frame(width: 12, height: 1)
             VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 2) {
+                HStack(spacing: columnGap) {
                     ForEach(cells, id: \.weekOf) { cell in
                         Text(cell.monthLabel ?? " ")
                             .font(Theme.chartAxisFont).foregroundStyle(.secondary)
@@ -439,7 +435,7 @@ struct OverviewHeatmapCard: View {
                             .frame(width: cellWidth, height: 14, alignment: .leading)
                     }
                 }
-                HStack(spacing: 2) {
+                HStack(spacing: columnGap) {
                     ForEach(cells, id: \.weekOf) { cell in
                         let isCurrent = weekOffset == 0 && cell.weekOf == thisWeek
                         // 本周已过的天数（周一为界，含今天）；进行中的周
@@ -488,17 +484,17 @@ struct OverviewHeatmapCard: View {
         HStack(alignment: .top, spacing: 6) {
             weekdayLabels
             VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 2) {
+                HStack(spacing: columnGap) {
                     ForEach(columns, id: \.weekOf) { column in
                         // fixedSize 必须在 Text 上:先 frame 后 fixedSize 时
-                        // 文字仍按 11/13pt 宽度截断,月份标签会碎成残笔
+                        // 文字仍按 10/13pt 宽度截断,月份标签会碎成残笔
                         Text(column.monthLabel ?? " ")
                             .font(Theme.chartAxisFont).foregroundStyle(.secondary)
                             .fixedSize(horizontal: true, vertical: false)
                             .frame(width: cellWidth, height: 14, alignment: .leading)
                     }
                 }
-                HStack(spacing: 2) {
+                HStack(spacing: columnGap) {
                     ForEach(columns, id: \.weekOf) { column in
                         VStack(spacing: 2) {
                             ForEach(0..<7, id: \.self) { row in
@@ -544,10 +540,14 @@ struct OverviewHeatmapCard: View {
             .chartXSelection(value: $hoverWeekday)
             .chartYAxis(.hidden)
             .chartXAxis {
-                AxisMarks { _ in
-                    AxisValueLabel()
-                        .font(Theme.chartAxisFont)
-                        .foregroundStyle(.secondary)
+                AxisMarks { value in
+                    AxisValueLabel {
+                        if let label = value.as(String.self) {
+                            Text(label)
+                                .font(Theme.chartAxisFont)
+                                .foregroundStyle(Theme.chartAxisForeground)
+                        }
+                    }
                 }
             }
             .frame(height: 50)

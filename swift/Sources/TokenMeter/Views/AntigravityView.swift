@@ -35,7 +35,7 @@ struct AntigravityView: View {
     private var header: some View {
         SourceDashboardHeader(
             icon: "atom",
-            title: "Antigravity Monitor",
+            title: "Antigravity",
             color: Theme.antigravity,
             process: state.antigravity.proc,
             refreshing: state.antigravity.loading,
@@ -49,8 +49,8 @@ struct AntigravityView: View {
         let today = result.day(on: DateUtil.key(now))
         return Card {
             VStack(alignment: .leading, spacing: 8) {
-                Label("今日用量", systemImage: "sun.max")
-                    .font(.system(size: 12, weight: .semibold))
+                Text("今日用量")
+                    .font(Theme.cardTitleFont)
                 HStack(spacing: 0) {
                     SourceMetric(title: "Token", value: (today?.totalTokens).map(Fmt.tokensShort) ?? "—")
                     SourceMetric(title: "轮次", value: (today?.messageCount).map(Fmt.int) ?? "—")
@@ -96,8 +96,8 @@ struct AntigravityView: View {
     private func modelsCard(_ result: AntigravityUsageResult) -> some View {
         Card {
             VStack(alignment: .leading, spacing: 8) {
-                Label("模型分布（近 7 天）", systemImage: "cpu")
-                    .font(.system(size: 12, weight: .semibold))
+                Text("模型分布（近 7 天）")
+                    .font(Theme.cardTitleFont)
                 if result.models.isEmpty {
                     Text("暂无数据").font(.system(size: 11)).foregroundStyle(.secondary)
                 } else {

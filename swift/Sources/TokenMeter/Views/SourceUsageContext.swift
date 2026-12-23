@@ -59,7 +59,7 @@ struct ScopedSourceUsageCard: View {
                 || OverviewSourceCollectionStatus.totalIsUnknown(data.periodTotal, statuses: [status])
             Card {
                 VStack(alignment: .leading, spacing: 8) {
-                    Label("\(range.scopeTitle)用量", systemImage: "calendar")
+                    Text("\(range.scopeTitle)用量")
                         .font(Theme.cardTitleFont)
                     HStack(alignment: .top) {
                         SourceMetric(title: "Token", value:
@@ -107,10 +107,9 @@ struct ScopedSourceUsageCard: View {
                             .font(Theme.detailFont)
                         }
                     }
-                    Text("与总览所选 \(range.tabTitle) 范围一致；API 等价不是订阅费或账单。")
-                        .font(Theme.footnoteFont).foregroundStyle(.secondary)
                 }
             }
+            .help("与总览所选 \(range.tabTitle) 范围一致；API 等价仅供参考，不是订阅费或账单。")
             .accessibilityIdentifier("TokenMeter.Source.RangeSummary")
         }
     }

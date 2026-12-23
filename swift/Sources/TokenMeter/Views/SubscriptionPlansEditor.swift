@@ -10,9 +10,8 @@ struct SubscriptionPlansEditor: View {
             VStack(alignment: .leading, spacing: 2) {
                 Label("订阅月费", systemImage: "creditcard")
                     .font(.system(size: 12, weight: .semibold))
-                Text("填写月费和归属来源，用 API 等价估算订阅使用价值。")
-                    .font(.system(size: 11)).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                Text("填写月费估算 API 等价回本倍数")
+                    .font(.system(size: 10.5)).foregroundStyle(.secondary)
             }
             ForEach(plans) { plan in
                 row(binding(for: plan.id))
@@ -31,15 +30,13 @@ struct SubscriptionPlansEditor: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            Text("月费随所选窗口折算；API 等价是参考估算，不是实际账单。金额只存本机，人民币按 $1 ≈ ¥\(String(format: "%.2f", APIReferencePricingCatalog.cnyPerUSD)) 固定折算。")
-                .font(.system(size: 11)).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
             Divider()
             DisclosureGroup("查看完整计价口径") {
                 VStack(alignment: .leading, spacing: 5) {
                     // 各处天数口径与代码一一对应:总览 OverviewSnapshot、来源页
                     // SourceAPICostCard、周报 WeeklyDigest、导出 UsageCSVExport
                     Group {
+                    Text("· 月费仅存本机，人民币按 $1 ≈ ¥\(String(format: "%.2f", APIReferencePricingCatalog.cnyPerUSD)) 固定折算；API 等价为参考估算，非实际账单。")
                     Text("· 折算订阅费 = 月费 × 12 ÷ 365 × 天数；回本倍数 = 同窗口 API 等价 ÷ 折算订阅费。价格覆盖完整时，低于 1 倍表示按 API 用量付费更省。")
                     Text("· API 等价按用量当日生效的价格快照重算；缺价或缺模型明细时金额仅是已知部分，不将未知当成零，不作确定的省钱结论。")
                     Text("· 天数 = 所选窗口的自然日，并从本机按天明细留存的第一天起算（更早的天没有金额，不摊订阅费）：")
@@ -61,7 +58,7 @@ struct SubscriptionPlansEditor: View {
     }
 
     private func row(_ plan: Binding<SubscriptionPlan>) -> some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 5) {
             TextField("名称，如 Claude Max", text: plan.name)
                 .textFieldStyle(.roundedBorder)
                 .accessibilityLabel("订阅名称")
@@ -72,13 +69,13 @@ struct SubscriptionPlansEditor: View {
             )
             .textFieldStyle(.roundedBorder)
             .multilineTextAlignment(.trailing)
-            .frame(width: 64)
+            .frame(width: 56)
             .accessibilityLabel("订阅月费")
             Picker("币种", selection: plan.currency) {
                 ForEach(SubscriptionPlan.currencies, id: \.self) { Text($0).tag($0) }
             }
             .labelsHidden()
-            .frame(width: 62)
+            .frame(width: 54)
             Picker("归属", selection: plan.source) {
                 Text("不指定").tag(HistorySource?.none)
                 ForEach(HistorySource.codingAgents, id: \.self) { source in
@@ -87,7 +84,7 @@ struct SubscriptionPlansEditor: View {
             }
             .pickerStyle(.menu)
             .labelsHidden()
-            .frame(width: 96)
+            .frame(width: 82)
             Button {
                 let id = plan.wrappedValue.id
                 plans.removeAll { $0.id == id }

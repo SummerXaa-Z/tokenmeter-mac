@@ -204,6 +204,9 @@ struct OverviewActivityCard: View {
                 .pickerStyle(.menu)
                 .controlSize(.small)
                 .frame(maxWidth: 130, alignment: .leading)
+                .help(lockedSource == .opencode
+                      ? "上游供应商来自 OpenCode 本地库显式记录"
+                      : "上游供应商仅 OpenCode 本地库显式记录，其余来源留空")
                 .accessibilityLabel("按上游供应商筛选明细")
                 .accessibilityIdentifier("TokenMeter.Activity.ProviderFilter")
             }
@@ -402,21 +405,15 @@ struct OverviewActivityCard: View {
 
     private func footnotes(_ data: LocalUsageActivity.Snapshot) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text("来自本机近 7 天会话日志（每源最近 \(LocalUsageActivity.perSourceLimit) 条），仅作参考估算，不是平台账单或代理请求日志（不含延迟与 HTTP 状态码）；完整期间总量与小时图以上方总览和来源页为准。")
+            Text("来自本机近 7 天会话日志（每源最近 \(LocalUsageActivity.perSourceLimit) 条），仅作参考，非账单日志。")
+                .help("不含延迟与 HTTP 状态码；完整期间总量与小时图以上方总览和来源页为准。")
             if !data.aggregateOnlySources.isEmpty {
                 let names = data.aggregateOnlySources.map(\.overviewName).joined(separator: "、")
-                Text("\(names) 仅提供汇总数据，不进入逐请求明细。")
+                Text("\(names) 仅提供汇总，不入逐条明细。")
             }
             if !data.nonAuthoritativeSources.isEmpty {
                 let names = data.nonAuthoritativeSources.map(\.overviewName).joined(separator: "、")
-                Text("\(names) 最近一次扫描存在读取错误，未纳入明细。")
-            }
-            if data.availableUpstreamProviders.isEmpty {
-                Text("当前已采集来源的本地日志未记录上游供应商字段，不从模型名猜测。")
-            } else if lockedSource == .opencode {
-                Text("上游供应商来自 OpenCode 本地库显式记录。")
-            } else {
-                Text("上游供应商仅 OpenCode 本地库显式记录，其余来源保持留空。")
+                Text("\(names) 上次扫描读取异常，未纳入明细。")
             }
         }
         .font(Theme.footnoteFont)

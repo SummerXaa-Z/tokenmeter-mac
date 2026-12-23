@@ -16,37 +16,35 @@ struct SettingsAccountsSection: View {
                     get: { state.deepseekEnabled },
                     set: { state.setDeepseekEnabled($0) }
                 )) {
-                    HStack(spacing: 9) {
+                    HStack(spacing: 8) {
                         Image(systemName: "server.rack")
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.system(size: 12.5, weight: .semibold))
                             .foregroundStyle(Theme.brand)
-                            .frame(width: 27, height: 27)
-                            .background(
-                                Theme.brand.opacity(0.12),
-                                in: RoundedRectangle(cornerRadius: 7)
-                            )
-                        VStack(alignment: .leading, spacing: 2) {
+                            .frame(width: 18, height: 18)
+                        VStack(alignment: .leading, spacing: 1.5) {
                             Text("DeepSeek 开放平台")
-                                .font(.system(size: 12, weight: .semibold))
-                            Text("余额与 API 消费 · 不计入 Coding 合计")
-                                .font(.system(size: 11)).foregroundStyle(.secondary)
+                                .font(.system(size: 12, weight: .medium))
+                            Text("余额与 API 消费")
+                                .font(.system(size: 10.5)).foregroundStyle(.secondary)
                         }
                         // 与数据来源行一致：文字撑满，开关统一靠右
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
                 .toggleStyle(.switch)
+                .controlSize(.mini)
+                .help("余额与 API 消费，不计入 Coding 合计")
                 .accessibilityLabel("DeepSeek 开放平台")
                 .accessibilityHint("余额与 API 消费，不计入 Coding 合计")
-                .padding(.vertical, 7)
+                .padding(.vertical, 5.5)
 
-                Divider().padding(.leading, 36)
+                Divider().padding(.leading, 26)
                 connectionBalance
-                Divider().padding(.leading, 36)
+                Divider().padding(.leading, 26)
                 connectionUsage
-                Divider().padding(.leading, 36)
+                Divider().padding(.leading, 26)
                 connectionKimi
-                Divider().padding(.leading, 36)
+                Divider().padding(.leading, 26)
                 connectionZhipu
             }
         }
@@ -57,7 +55,7 @@ struct SettingsAccountsSection: View {
             icon: "key",
             tint: Theme.brand,
             title: "余额查询",
-            detail: "API Key 查询平台余额，只存本机 Keychain",
+            detail: "平台余额（API Key）",
             configured: interaction.balanceBadge.configured,
             readError: interaction.balanceBadge.readError,
             statusText: interaction.balanceBadge.readError?.errorDescription ?? interaction.apiStatus,
@@ -65,6 +63,7 @@ struct SettingsAccountsSection: View {
         ) {
             SecureField("sk-...", text: $interaction.apiKeyInput)
                 .textFieldStyle(.roundedBorder)
+                .help("凭据仅存本机 Keychain")
             HStack {
                 Button("验证并保存") { interaction.saveApiKey() }
                     .disabled(interaction.busy || interaction.apiKeyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -80,7 +79,7 @@ struct SettingsAccountsSection: View {
             icon: "chart.bar.doc.horizontal",
             tint: Theme.brand,
             title: "平台消费查询",
-            detail: "需网页登录授权；Token 仍只存本机",
+            detail: "网页登录或粘贴 Token",
             configured: interaction.usageBadge.configured,
             readError: interaction.usageBadge.readError,
             statusText: interaction.usageBadge.readError?.errorDescription ?? interaction.usageStatus,
@@ -121,18 +120,15 @@ struct SettingsAccountsSection: View {
             icon: "key.viewfinder",
             tint: Theme.kimi,
             title: "Kimi Coding 订阅额度",
-            detail: "官方 5 小时 / 周额度查询；本地用量无需 Key",
+            detail: "5 小时 / 周额度查询",
             configured: interaction.kimiBadge.configured,
             readError: interaction.kimiBadge.readError,
             statusText: interaction.kimiBadge.readError?.errorDescription ?? interaction.kimiCodeKeyStatus,
             expanded: $interaction.expandKimiKey
         ) {
-            Text("仅用于官方 5 小时、周额度与 Extra Usage；请求只发往 Kimi 官方，不读取 Kimi.app 或 CC Switch 私有配置。")
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
             SecureField("粘贴 Kimi For Coding Key", text: $interaction.kimiCodeKeyInput)
                 .textFieldStyle(.roundedBorder)
+                .help("仅用于官方 5 小时、周额度与 Extra Usage；请求只发往 Kimi 官方，不读取 Kimi.app 或 CC Switch 私有配置。")
             HStack {
                 Button("验证并保存") { interaction.saveKimiCodeKey() }
                     .disabled(
@@ -151,16 +147,12 @@ struct SettingsAccountsSection: View {
             icon: "key.viewfinder",
             tint: Theme.zhipu,
             title: "智谱 GLM 订阅额度",
-            detail: "Coding Plan 额度与工具调用次数查询",
+            detail: "Coding Plan 额度查询",
             configured: interaction.zhipuBadge.configured,
             readError: interaction.zhipuBadge.readError,
             statusText: interaction.zhipuBadge.readError?.errorDescription ?? interaction.zhipuKeyStatus,
             expanded: $interaction.expandZhipuKey
         ) {
-            Text("Key 只存本机 Keychain，只发往所选域名的官方接口。")
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
             Picker(
                 "接口域名",
                 selection: Binding(
@@ -236,22 +228,21 @@ private struct AccountConnectionRow<Fields: View>: View {
             Button {
                 withAnimation(.easeInOut(duration: 0.15)) { expanded.toggle() }
             } label: {
-                HStack(spacing: 9) {
+                HStack(spacing: 8) {
                     Image(systemName: icon)
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.system(size: 12.5, weight: .semibold))
                         .foregroundStyle(tint)
-                        .frame(width: 27, height: 27)
-                        .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 7))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(title).font(.system(size: 12, weight: .semibold))
+                        .frame(width: 18, height: 18)
+                    VStack(alignment: .leading, spacing: 1.5) {
+                        Text(title).font(.system(size: 12, weight: .medium))
                         Text(detail)
-                            .font(.system(size: 11))
+                            .font(.system(size: 10.5))
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 4)
                     Text(readError != nil ? "暂不可读" : (configured ? "已连接" : "未连接"))
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(readError != nil ? Color.orange : (configured ? Color.green : Color.secondary))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
@@ -260,11 +251,11 @@ private struct AccountConnectionRow<Fields: View>: View {
                             in: Capsule()
                         )
                     Image(systemName: "chevron.down")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(.system(size: 9.5, weight: .semibold))
                         .foregroundStyle(.tertiary)
                         .rotationEffect(.degrees(expanded ? 180 : 0))
                 }
-                .padding(.vertical, 7)
+                .padding(.vertical, 5.5)
                 .contentShape(Rectangle())
                 .hoverHighlight()
             }
@@ -283,7 +274,7 @@ private struct AccountConnectionRow<Fields: View>: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .padding(.leading, 36)
+                .padding(.leading, 26)
                 .transition(.opacity)
             }
         }

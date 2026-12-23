@@ -45,8 +45,7 @@ struct OverviewDeepSeekPlatformCard: View {
         OverviewSection {
             Button(action: onOpen) {
                 VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 8) {
-                        SectionIconBadge(icon: "creditcard", color: Theme.brand, size: 22, iconSize: 11)
+                    HStack(spacing: 6) {
                         Text("DeepSeek 平台账户")
                             .font(Theme.cardTitleFont)
                         // 说明性徽章用中性灰，不与品牌蓝交互/数据元素争抢注意力
@@ -72,10 +71,12 @@ struct OverviewDeepSeekPlatformCard: View {
                         BalanceRunwayLine(runway: runway)
                     }
 
-                    Text(statusText)
-                        .font(.system(size: 11))
-                        .foregroundStyle(statusColor)
-                        .fixedSize(horizontal: false, vertical: true)
+                    if let status = statusText {
+                        Text(status)
+                            .font(.system(size: 11))
+                            .foregroundStyle(statusColor)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     if let coverage = range.localCoverageText(
                         historyStartDate: historyStartDate,
                         availableDays: availableHistoryDays
@@ -90,6 +91,7 @@ struct OverviewDeepSeekPlatformCard: View {
                 .hoverHighlight()
             }
             .buttonStyle(.borderless)
+            .help("仅展示 DeepSeek 平台 API 消费与余额；本地 Agent 中的 deepseek-* 模型归属对应工具。")
             .accessibilityHint("打开 DeepSeek 平台 API 用量与余额详情")
         }
         .accessibilityIdentifier("TokenMeter.DeepSeekPlatform")
@@ -107,14 +109,14 @@ struct OverviewDeepSeekPlatformCard: View {
         return "\(balance.symbol)\(balance.totalBalance)"
     }
 
-    private var statusText: String {
+    private var statusText: String? {
         switch usageState {
         case .loading:
             return "正在读取 DeepSeek 开放平台消费…"
         case .ok:
-            return "仅展示 DeepSeek 平台 API 消费和余额；本地 Agent 中的 deepseek-* 模型仍归属对应工具。"
+            return nil
         case .noKey:
-            return "未配置 DeepSeek 平台用量凭据；历史平台数据仍保留在本机。"
+            return "未配置 DeepSeek 平台凭据"
         case .error(let message):
             return message
         }
@@ -187,6 +189,7 @@ struct QuotaPaceLine: View {
 struct OverviewSubscriptionQuotaCard: View {
     let snapshot: SubscriptionQuotaSnapshot
     let statuses: [SubscriptionQuotaSourceStatus]
+    var onOpenSource: ((Provider) -> Void)? = nil
     // 消费注入的 usageNow（真实 app 由 RootView 的 30 秒 Timeline 驱动重渲，
     // 离屏渲染为固定渲染钟），不自带活钟 TimelineView。
     @Environment(\.usageNow) private var now
@@ -198,10 +201,13 @@ struct OverviewSubscriptionQuotaCard: View {
     private func quotaContent(_ current: SubscriptionQuotaSnapshot) -> some View {
         OverviewSection {
             VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 8) {
-                    SectionIconBadge(icon: "fuelpump", color: Theme.codex, size: 22, iconSize: 11)
+                HStack(spacing: 6) {
                     Text("订阅剩余量")
                         .font(Theme.cardTitleFont)
+                    Image(systemName: "info.circle")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(.tertiary)
+                        .help("本地会话不会上传。刻度线为匀速消耗此刻应剩位置；Codex 读本地快照（开启实时配额后查官方接口），Kimi/智谱使用所配 Key，方舟/Antigravity 调用本机已登录官方 CLI。")
                     Spacer(minLength: 4)
                     if !current.groups.isEmpty {
                         Text("\(current.groups.count) 组窗口")
@@ -224,7 +230,6 @@ struct OverviewSubscriptionQuotaCard: View {
                             Label("\(warning)（显示上次成功数据）", systemImage: "exclamationmark.triangle")
                                 .font(.system(size: 11))
                                 .foregroundStyle(.orange)
-                                .padding(.leading, 26)
                                 .fixedSize(horizontal: false, vertical: true)
                         } else if status.failed {
                             Label("\(status.message)（显示上次成功数据）", systemImage: "exclamationmark.triangle")
@@ -240,18 +245,6 @@ struct OverviewSubscriptionQuotaCard: View {
                     }
                     .font(Theme.detailFont).foregroundStyle(.secondary)
                 }
-
-                Divider().opacity(0.35)
-                DisclosureGroup("额度查询方式 · 本地会话不会上传") {
-                    if current.groups.contains(where: { $0.periods.contains { $0.pace != nil } }) {
-                        Text("刻度线为匀速消耗此刻应剩的位置；节奏按窗口内已用比例线性外推，仅供参考。")
-                            .font(Theme.footnoteFont).foregroundStyle(.secondary)
-                    }
-                    Text("Codex 默认读取本地快照，开启实时配额后才使用本机登录态查询官方接口。Kimi 使用配置的 Key 查询官方接口，未配置时仅访问本机 127.0.0.1。方舟只调用本机已登录 arkcli；智谱使用配置的 Key 查询所选域名的官方接口；Antigravity 只调用本机已登录官方 agy CLI（agy usage --json）。")
-                        .font(Theme.detailFont).foregroundStyle(.secondary)
-                        .padding(.top, 5)
-                }
-                .font(Theme.footnoteFont).foregroundStyle(.secondary)
             }
         }
         .accessibilityIdentifier("TokenMeter.SubscriptionQuota")
@@ -294,25 +287,7 @@ struct OverviewSubscriptionQuotaCard: View {
     @ViewBuilder
     private func quotaGroup(_ group: SubscriptionQuotaGroup) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                SectionIconBadge(
-                    icon: icon(for: group.source),
-                    color: color(for: group.source),
-                    size: 22,
-                    iconSize: 11
-                )
-                Text(group.title)
-                    .font(Theme.rowTitleFont)
-                if let subtitle = group.subtitle {
-                    Text(subtitle)
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(color(for: group.source))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(color(for: group.source).opacity(0.12), in: Capsule())
-                }
-                Spacer()
-            }
+            quotaGroupHeader(group)
 
             if group.periods.isEmpty {
                 Text(group.source == .antigravity
@@ -320,7 +295,6 @@ struct OverviewSubscriptionQuotaCard: View {
                      : "已检测到订阅，但当前没有可展示的额度窗口。")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
-                    .padding(.leading, 30)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 VStack(alignment: .leading, spacing: 8) {
@@ -334,21 +308,13 @@ struct OverviewSubscriptionQuotaCard: View {
                 Text(extraUsageText(extra))
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
-                    .padding(.leading, 30)
                     .fixedSize(horizontal: false, vertical: true)
-            }
-            if let observedAt = group.observedAt {
-                Text("数据截至 \(Self.observedFormatter.string(from: observedAt))")
-                    .font(Theme.footnoteFont).foregroundStyle(.secondary)
-                    .padding(.leading, 30)
-                    .help("最近一次成功观测的时间，不代表此后用量未变化；窗口结束后需重新查询。")
             }
             if group.source == .kimiCode {
-                Text("Kimi Code 的 5 小时/周额度不代表会员月总额度；月额度需在 Kimi 订阅页查看。")
+                Text("5 小时/周额度不含月总额度")
                     .font(Theme.footnoteFont)
-                    .foregroundStyle(.secondary)
-                    .padding(.leading, 30)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(.tertiary)
+                    .help("Kimi Code 的 5 小时/周额度不代表会员月总额度；月额度需在 Kimi 订阅页查看。")
             }
         }
         .padding(.vertical, 2)
@@ -359,45 +325,100 @@ struct OverviewSubscriptionQuotaCard: View {
         _ period: SubscriptionQuotaPeriod,
         source: SubscriptionQuotaSource
     ) -> some View {
-        HStack(alignment: .top, spacing: 8) {
-            Text(period.label)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .frame(width: 42, alignment: .leading)
-                .padding(.top, 1)
-            VStack(alignment: .leading, spacing: 4) {
-                let pace = period.pace
-                if let remaining = period.remainingPercent {
-                    QuotaBar(
-                        progress: remaining / 100,
-                        tint: quotaColor(remaining, fallback: color(for: source)),
-                        marker: pace?.evenPaceRemaining)
-                        .padding(.top, 2)
-                }
-                if let pace, pace.isAhead {
-                    QuotaPaceLine(pace: pace)
-                }
-                // 撑得到重置时接在重置时间后面:"… 重置 · 届时约剩 30%"
-                let calm = pace.flatMap { $0.isAhead ? nil : "届时约剩 \(QuotaPace.percent($0.projectedRemainingAtReset))" }
-                let details = period.isExpired ? ["窗口已结束，请刷新"]
-                    : [period.detail, period.resetAt.map(resetText), calm].compactMap { $0 }
-                if !details.isEmpty {
-                    Text(details.joined(separator: " · "))
+        let pace = period.pace
+        let calm = pace.flatMap { $0.isAhead ? nil : "届时约剩 \(QuotaPace.percent($0.projectedRemainingAtReset))" }
+        let headerMeta = period.isExpired
+            ? "窗口已结束，请刷新"
+            : [period.detail, period.resetAt.map(resetText)].compactMap { $0 }.joined(separator: " · ")
+
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(period.label)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.primary)
+                if !headerMeta.isEmpty {
+                    Text(headerMeta)
                         .font(Theme.footnoteFont)
                         .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(1)
                 }
+                Spacer(minLength: 4)
+                Text(period.remainingPercent.map { "\(Int($0.rounded()))%" } ?? "—")
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(period.remainingPercent.map {
+                        quotaColor($0, fallback: color(for: source))
+                    } ?? Color.secondary)
             }
-            .frame(maxWidth: .infinity)
-            Text(period.remainingPercent.map { "\(Int($0.rounded()))%" } ?? "—")
-                .font(.system(size: 12, weight: .bold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(period.remainingPercent.map {
-                    quotaColor($0, fallback: color(for: source))
-                } ?? Color.secondary)
-                .frame(width: 38, alignment: .trailing)
+            if let remaining = period.remainingPercent {
+                QuotaBar(
+                    progress: remaining / 100,
+                    tint: quotaColor(remaining, fallback: color(for: source)),
+                    marker: pace?.evenPaceRemaining)
+            }
+            if let pace, pace.isAhead {
+                QuotaPaceLine(pace: pace)
+            } else if let calm {
+                Text(calm)
+                    .font(Theme.footnoteFont)
+                    .foregroundStyle(.tertiary)
+            }
         }
-        .padding(.leading, 30)
+    }
+
+    @ViewBuilder
+    private func quotaGroupHeader(_ group: SubscriptionQuotaGroup) -> some View {
+        let targetProvider = provider(for: group.source)
+        let row = HStack(spacing: 6) {
+            Image(systemName: icon(for: group.source))
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(color(for: group.source))
+            Text(group.title)
+                .font(Theme.rowTitleFont)
+                .foregroundStyle(.primary)
+            if let subtitle = group.subtitle {
+                Text(subtitle)
+                    .font(.system(size: 9.5, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1.5)
+                    .background(.quaternary, in: Capsule())
+            }
+            Spacer(minLength: 4)
+            if let observedAt = group.observedAt {
+                Text(Self.observedFormatter.string(from: observedAt))
+                    .font(Theme.footnoteFont)
+                    .monospacedDigit()
+                    .foregroundStyle(.tertiary)
+                    .help("数据截至 \(Self.observedFormatter.string(from: observedAt))")
+            }
+            if targetProvider != nil, onOpenSource != nil {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.tertiary)
+            }
+        }
+        if let targetProvider, let onOpenSource {
+            Button { onOpenSource(targetProvider) } label: {
+                row
+                    .padding(.vertical, 2)
+                    .contentShape(Rectangle())
+                    .hoverHighlight()
+            }
+            .buttonStyle(.borderless)
+            .help("查看 \(group.title) 详情")
+        } else {
+            row
+        }
+    }
+
+    private func provider(for source: SubscriptionQuotaSource) -> Provider? {
+        switch source {
+        case .codex: return .codex
+        case .kimiCode: return .kimi
+        case .antigravity: return .antigravity
+        case .ark, .zhipu: return nil
+        }
     }
 
     private func icon(for source: SubscriptionQuotaSource) -> String {

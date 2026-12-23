@@ -32,7 +32,7 @@ struct CopilotView: View {
     private var header: some View {
         SourceDashboardHeader(
             icon: "chevron.left.forwardslash.chevron.right",
-            title: "GitHub Copilot Monitor",
+            title: "GitHub Copilot",
             color: Theme.copilot,
             process: state.copilot.proc,
             refreshing: state.copilot.loading,
@@ -46,8 +46,8 @@ struct CopilotView: View {
         let today = result.day(on: DateUtil.key(now))
         return Card {
             VStack(alignment: .leading, spacing: 8) {
-                Label("今日已结束会话", systemImage: "sun.max")
-                    .font(.system(size: 12, weight: .semibold))
+                Text("今日已结束会话")
+                    .font(Theme.cardTitleFont)
                 HStack(spacing: 0) {
                     SourceMetric(title: "Token", value: (today?.totalTokens).map(Fmt.tokensShort) ?? "—")
                     SourceMetric(title: "消息", value: (today?.messageCount).map(Fmt.int) ?? "—")
@@ -87,8 +87,8 @@ struct CopilotView: View {
     private func modelsCard(_ result: CopilotUsageResult) -> some View {
         Card {
             VStack(alignment: .leading, spacing: 8) {
-                Label("模型分布（近 7 天）", systemImage: "cpu")
-                    .font(.system(size: 12, weight: .semibold))
+                Text("模型分布（近 7 天）")
+                    .font(Theme.cardTitleFont)
                 if result.models.isEmpty {
                     Text("暂无已结束会话数据")
                         .font(.system(size: 11)).foregroundStyle(.secondary)
@@ -115,8 +115,8 @@ struct CopilotView: View {
     private func outputCard(_ result: CopilotUsageResult) -> some View {
         Card {
             VStack(alignment: .leading, spacing: 8) {
-                Label("AI 动手与 Skills（近 7 天）", systemImage: "hammer")
-                    .font(.system(size: 12, weight: .semibold))
+                Text("AI 动手与 Skills（近 7 天）")
+                    .font(Theme.cardTitleFont)
                 HStack {
                     Text("代码变更")
                         .font(.system(size: 11)).foregroundStyle(.secondary)

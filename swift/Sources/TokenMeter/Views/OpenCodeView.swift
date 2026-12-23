@@ -32,7 +32,7 @@ struct OpenCodeView: View {
     private var header: some View {
         SourceDashboardHeader(
             icon: "terminal.fill",
-            title: "OpenCode Monitor",
+            title: "OpenCode",
             color: Theme.opencode,
             process: state.opencode.proc,
             refreshing: state.opencode.loading,
@@ -46,8 +46,8 @@ struct OpenCodeView: View {
         let today = result.day(on: DateUtil.key(now))
         return Card {
             VStack(alignment: .leading, spacing: 8) {
-                Label("今日用量", systemImage: "sun.max")
-                    .font(.system(size: 12, weight: .semibold))
+                Text("今日用量")
+                    .font(Theme.cardTitleFont)
                 HStack(spacing: 0) {
                     SourceMetric(title: "Token", value: (today?.totalTokens).map(Fmt.tokensShort) ?? "—")
                     SourceMetric(title: "消息", value: (today?.messageCount).map(Fmt.int) ?? "—")
@@ -91,8 +91,8 @@ struct OpenCodeView: View {
         Card {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Label("模型分布（近 7 天）", systemImage: "cpu")
-                        .font(.system(size: 12, weight: .semibold))
+                    Text("模型分布（近 7 天）")
+                        .font(Theme.cardTitleFont)
                     Spacer()
                     if let nativeCost = result.pricedWeekNativeCost {
                         Text((result.isNativeCostPartial ? "原生估算至少 " : "原生估算 ") + Fmt.usd(nativeCost))

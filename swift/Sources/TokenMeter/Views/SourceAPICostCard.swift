@@ -47,8 +47,8 @@ struct SourceAPICostCard: View {
         return Card {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Label("周期 API 等价（\(period.shortTitle)）", systemImage: "dollarsign.circle")
-                        .font(.system(size: 12, weight: .semibold))
+                    Text("周期 API 等价（\(period.shortTitle)）")
+                        .font(Theme.cardTitleFont)
                     Spacer()
                     Picker("周期", selection: $period) {
                         Text("周").tag(PeriodCompare.Period.week)
@@ -62,8 +62,7 @@ struct SourceAPICostCard: View {
                     .controlSize(.mini)
                     .frame(width: 112)
                 }
-                Text("补充周期参考；此卡按自然周、近7天或自然月计算，不替代上方所选范围。")
-                    .font(Theme.footnoteFont).foregroundStyle(.secondary)
+                .help("按自然周、近 7 天或自然月统计的补充参考，不替代上方所选范围。")
                 if let summary {
                     detail(summary, prior: prior, subscription: subscription,
                            roiCurve: curve)
@@ -149,9 +148,9 @@ struct SourceAPICostCard: View {
                     SubscriptionROITrendChart(points: roiCurve)
                 }
             }
-            Text(policyText(summary))
-                .font(Theme.footnoteFont).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            Text(policyCaption(summary))
+                .font(Theme.footnoteFont).foregroundStyle(.tertiary)
+                .help(policyText(summary))
         }
     }
 
@@ -180,6 +179,13 @@ struct SourceAPICostCard: View {
         return String(
             format: "含人民币公开价 ¥%.2f，按固定参考汇率 $1 = ¥%.2f 折算。",
             cny.total, 1 / rate)
+    }
+
+    private func policyCaption(_ summary: APIReferenceCostSummary) -> String {
+        let source = summary.sourceLabels.isEmpty
+            ? "公开参考价"
+            : "\(summary.sourceLabels.joined(separator: " + ")) 参考价"
+        return "\(period.footnote) · \(source)（核对 \(APIReferencePricingCatalog.observedAt)）"
     }
 
     private func policyText(_ summary: APIReferenceCostSummary) -> String {

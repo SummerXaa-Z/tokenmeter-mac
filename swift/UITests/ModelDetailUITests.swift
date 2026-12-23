@@ -126,13 +126,13 @@ final class StatusPopoverUITests: XCTestCase {
         XCTAssertTrue(popover.waitForExistence(timeout: 5), app.debugDescription)
         let overviewScroll = popover.scrollViews.firstMatch
         XCTAssertTrue(overviewScroll.waitForExistence(timeout: 5), app.debugDescription)
-        // NSPopover 外框包含系统 13pt 边框/箭头（446×626），内容滚动区精确为 420pt
+        // NSPopover 外框包含系统 13pt 边框/箭头（402×626），内容滚动区精确为 376pt
         let panelFrame = overviewScroll.frame
-        XCTAssertEqual(panelFrame.width, 420, accuracy: 2, "真实 popover 内容宽度应保持 420pt: \(panelFrame)")
+        XCTAssertEqual(panelFrame.width, 376, accuracy: 2, "真实 popover 内容宽度应保持 376pt: \(panelFrame)")
         let contentMinX = panelFrame.minX + 13
         let contentMaxX = panelFrame.maxX - 13
 
-        // 连续两次点击齿轮进设置页再返回，验证所有核心控件留在 420pt 边距内且原生菜单可用
+        // 连续两次点击齿轮进设置页再返回，验证所有核心控件留在 376pt 边距内且原生菜单可用
         for attempt in 1...2 {
             let gear = popover.buttons["打开设置"].firstMatch
             XCTAssertTrue(gear.waitForExistence(timeout: 5), "第\(attempt)次未找到打开设置: \(app.debugDescription)")

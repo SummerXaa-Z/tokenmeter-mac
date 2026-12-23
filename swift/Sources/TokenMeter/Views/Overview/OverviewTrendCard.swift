@@ -48,8 +48,7 @@ struct OverviewTrendCard: View {
     var body: some View {
         OverviewSection {
             VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
-                    SectionIconBadge(icon: "chart.bar.xaxis", color: Theme.brand, size: 22, iconSize: 11)
+                HStack(spacing: 6) {
                     Text("\(range.scopeTitle) Token 趋势 · \(snapshot.trendGranularity.rawValue)")
                         .font(Theme.cardTitleFont)
                         .lineLimit(1)
@@ -90,11 +89,14 @@ struct OverviewTrendCard: View {
                     .chartXScale(domain: 0...23)
                     .chartXAxis {
                         AxisMarks(values: [0, 6, 12, 18, 23]) { value in
-                            AxisGridLine(); AxisTick()
+                            AxisGridLine().foregroundStyle(Color.primary.opacity(0.06))
                             AxisValueLabel {
-                                if let hour = value.as(Int.self) { Text("\(hour)时") }
+                                if let hour = value.as(Int.self) {
+                                    Text("\(hour)时")
+                                        .font(Theme.chartAxisFont)
+                                        .foregroundStyle(Theme.chartAxisForeground)
+                                }
                             }
-                            .font(Theme.chartAxisFont).foregroundStyle(.secondary)
                         }
                     }
                     .tokenYAxis()
@@ -325,14 +327,14 @@ struct OverviewTrendCard: View {
                     .opacity(isOn ? 1 : 0.4)
             }
             .padding(.horizontal, 7)
-            .padding(.vertical, 4)
+            .padding(.vertical, 3.5)
             .background(
-                isOn ? tint.opacity(0.11) : Color.primary.opacity(0.03),
+                isOn ? Color.primary.opacity(0.05) : Color.primary.opacity(0.02),
                 in: Capsule()
             )
             .overlay(
                 Capsule().strokeBorder(
-                    isOn ? tint.opacity(0.24) : Color.primary.opacity(0.08),
+                    Color.primary.opacity(isOn ? 0.09 : 0.05),
                     lineWidth: 0.5
                 )
             )

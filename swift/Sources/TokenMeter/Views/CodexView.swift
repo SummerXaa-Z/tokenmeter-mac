@@ -46,7 +46,7 @@ struct CodexView: View {
     private var header: some View {
         SourceDashboardHeader(
             icon: "terminal",
-            title: "Codex Monitor",
+            title: "Codex",
             color: Theme.codex,
             process: state.codex.proc,
             refreshing: state.codex.loading,
@@ -69,10 +69,9 @@ struct CodexView: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     // 主通道是订阅配额；灰度/实验通道(如 Spark)单独成卡,用官方名
-                    Label(limits?.isMain == false ? (limits?.limitName ?? limits?.limitId ?? "其他配额")
-                                                  : "订阅配额",
-                          systemImage: limits?.isMain == false ? "testtube.2" : "speedometer")
-                        .font(.system(size: 12, weight: .semibold))
+                    Text(limits?.isMain == false ? (limits?.limitName ?? limits?.limitId ?? "其他配额")
+                                                 : "订阅配额")
+                        .font(Theme.cardTitleFont)
                     Spacer()
                     if let plan = limits?.planType {
                         Text(plan.uppercased())
@@ -150,8 +149,8 @@ struct CodexView: View {
     private func todayCard(_ r: CodexUsageResult) -> some View {
         Card {
             VStack(alignment: .leading, spacing: 8) {
-                Label("今日用量", systemImage: "sun.max")
-                    .font(.system(size: 12, weight: .semibold))
+                Text("今日用量")
+                    .font(Theme.cardTitleFont)
                 let t = r.day(on: DateUtil.key(now))
                 HStack(spacing: 0) {
                     SourceMetric(title: "Token", value: (t?.totalTokens).map(Fmt.tokensShort) ?? "—")
@@ -200,8 +199,8 @@ struct CodexView: View {
     private func modelCard(_ r: CodexUsageResult) -> some View {
         Card {
             VStack(alignment: .leading, spacing: 8) {
-                Label("模型分布（近 7 天）", systemImage: "cpu")
-                    .font(.system(size: 12, weight: .semibold))
+                Text("模型分布（近 7 天）")
+                    .font(Theme.cardTitleFont)
                 if r.models.isEmpty {
                     Text("暂无数据").font(.system(size: 11)).foregroundStyle(.secondary)
                 } else {
@@ -218,8 +217,8 @@ struct CodexView: View {
     private func projectCard(_ r: CodexUsageResult) -> some View {
         Card {
             VStack(alignment: .leading, spacing: 8) {
-                Label("项目分布（近 7 天）", systemImage: "folder")
-                    .font(.system(size: 12, weight: .semibold))
+                Text("项目分布（近 7 天）")
+                    .font(Theme.cardTitleFont)
                 if r.projects.isEmpty {
                     Text("暂无数据").font(.system(size: 11)).foregroundStyle(.secondary)
                 } else {
@@ -266,6 +265,7 @@ struct CodexView: View {
     }
 
     private static func relative(_ date: Date, now: Date = Date()) -> String {
+        if abs(date.timeIntervalSince(now)) < 60 { return "刚刚" }
         let f = RelativeDateTimeFormatter()
         f.locale = Locale(identifier: "zh_CN")
         return f.localizedString(for: date, relativeTo: now)

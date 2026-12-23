@@ -34,14 +34,15 @@ struct SourceDashboardPage<Header: View, Content: View>: View {
                 .padding(.horizontal, 14)
                 .padding(.top, 10)
                 .padding(.bottom, 9)
-            Divider().opacity(0.32)
-            ScrollView {
+            Divider().opacity(0.14)
+            ScrollView(.vertical, showsIndicators: false) {
                 VStack(spacing: spacing) {
                     content
                 }
                 .padding(.horizontal, 14)
                 .padding(.top, 10)
                 .padding(.bottom, 14)
+                .background(ScrollIndicatorHider())
             }
             .scrollIndicators(.hidden)
         }
@@ -75,7 +76,10 @@ struct SourceDashboardHeader: View {
                 )
                 .keyboardShortcut("[", modifiers: .command)
             }
-            SectionIconBadge(icon: icon, color: color, size: 26, iconSize: 13)
+            Image(systemName: icon)
+                .font(.system(size: 13.5, weight: .semibold))
+                .foregroundStyle(color)
+                .frame(width: 18)
             titleControl
             if let process {
                 RunningBadge(snapshot: process, showCount: showProcessCount)
@@ -345,9 +349,12 @@ struct SourceHourChart: View {
                 .chartXAxis {
                     AxisMarks(values: [0, 6, 12, 18, 23]) { value in
                         AxisValueLabel {
-                            if let hour = value.as(Int.self) { Text("\(hour)时") }
+                            if let hour = value.as(Int.self) {
+                                Text("\(hour)时")
+                                    .font(Theme.chartAxisFont)
+                                    .foregroundStyle(Theme.chartAxisForeground)
+                            }
                         }
-                        .font(Theme.chartAxisFont).foregroundStyle(.secondary)
                     }
                 }
                 .tokenYAxis()
@@ -379,8 +386,7 @@ struct SourceHourCard: View {
     var body: some View {
         Card {
             VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
-                    SectionIconBadge(icon: "clock", color: color, size: 22, iconSize: 11)
+                HStack(spacing: 6) {
                     Text("今日分时（Token）")
                         .font(Theme.cardTitleFont)
                     Spacer()
@@ -463,9 +469,14 @@ struct SourcePrivacyCard: View {
     let text: String
 
     var body: some View {
-        Card {
-            Label(text, systemImage: "lock.shield")
-                .font(.system(size: 11)).foregroundStyle(.secondary)
+        HStack(spacing: 4) {
+            Image(systemName: "lock.shield")
+            Text("仅读本机文件 · 绝不上报")
         }
+        .font(Theme.footnoteFont)
+        .foregroundStyle(.tertiary)
+        .frame(maxWidth: .infinity, alignment: .center)
+        .padding(.vertical, 2)
+        .help(text)
     }
 }

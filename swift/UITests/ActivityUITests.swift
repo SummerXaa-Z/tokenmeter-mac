@@ -1,6 +1,8 @@
 import XCTest
 
 final class ActivityUITests: XCTestCase {
+    private static let expectedPanelWidth: CGFloat = 376
+
     func testActivityInteractiveCascadingFiltersResetAndModelDrillDown() {
 #if DEBUG
         continueAfterFailure = false
@@ -12,7 +14,7 @@ final class ActivityUITests: XCTestCase {
 
         let window = app.windows.firstMatch
         XCTAssertTrue(window.waitForExistence(timeout: 10), app.debugDescription)
-        XCTAssertEqual(window.frame.width, 420, accuracy: 2)
+        XCTAssertEqual(window.frame.width, Self.expectedPanelWidth, accuracy: 2)
 
         let sourceFilter = window.popUpButtons["TokenMeter.Activity.SourceFilter"].firstMatch
         XCTAssertTrue(sourceFilter.waitForExistence(timeout: 5), app.debugDescription)
@@ -71,7 +73,7 @@ final class ActivityUITests: XCTestCase {
 #endif
     }
 
-    func testActivityLongNamesControlsStayInside420ptAndTruncationBannerStaysAccurate() {
+    func testActivityLongNamesControlsStayInsidePanelWidthAndTruncationBannerStaysAccurate() {
 #if DEBUG
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -83,7 +85,7 @@ final class ActivityUITests: XCTestCase {
         let window = app.windows.firstMatch
         XCTAssertTrue(window.waitForExistence(timeout: 10), app.debugDescription)
         let windowFrame = window.frame
-        XCTAssertEqual(windowFrame.width, 420, accuracy: 2, "宿主窗口被超长名称撑宽: \(windowFrame)")
+        XCTAssertEqual(windowFrame.width, Self.expectedPanelWidth, accuracy: 2, "宿主窗口被超长名称撑宽: \(windowFrame)")
         let contentMinX = windowFrame.minX + 13
         let contentMaxX = windowFrame.maxX - 13
 
@@ -111,7 +113,7 @@ final class ActivityUITests: XCTestCase {
             XCTAssertLessThanOrEqual(frame.maxX, contentMaxX, "\(buttonID) 右越界: \(frame)")
         }
 
-        // 检查滚动区内全部可见文本/按钮/下拉菜单均不越出 420pt 的 14pt 页边距
+        // 检查滚动区内全部可见文本/按钮/下拉菜单均不越出面板 14pt 页边距
         let scroll = window.scrollViews.firstMatch
         XCTAssertTrue(scroll.waitForExistence(timeout: 5))
         let checked = scroll.staticTexts.allElementsBoundByIndex
@@ -145,7 +147,7 @@ final class ActivityUITests: XCTestCase {
 #endif
     }
 
-    func testSingleSourceLockedActivityHidesSourcePickerAndStaysInside420pt() {
+    func testSingleSourceLockedActivityHidesSourcePickerAndStaysInsidePanelWidth() {
 #if DEBUG
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -157,7 +159,7 @@ final class ActivityUITests: XCTestCase {
         let window = app.windows.firstMatch
         XCTAssertTrue(window.waitForExistence(timeout: 10), app.debugDescription)
         let windowFrame = window.frame
-        XCTAssertEqual(windowFrame.width, 420, accuracy: 2)
+        XCTAssertEqual(windowFrame.width, Self.expectedPanelWidth, accuracy: 2)
         let contentMinX = windowFrame.minX + 13
         let contentMaxX = windowFrame.maxX - 13
 
@@ -180,7 +182,7 @@ final class ActivityUITests: XCTestCase {
 #endif
     }
 
-    func testSourcePeriodPickersHideClippedLabelAndStayInside420pt() {
+    func testSourcePeriodPickersHideClippedLabelAndStayInsidePanelWidth() {
 #if DEBUG
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -192,7 +194,7 @@ final class ActivityUITests: XCTestCase {
         let window = app.windows.firstMatch
         XCTAssertTrue(window.waitForExistence(timeout: 10), app.debugDescription)
         let windowFrame = window.frame
-        XCTAssertEqual(windowFrame.width, 420, accuracy: 2)
+        XCTAssertEqual(windowFrame.width, Self.expectedPanelWidth, accuracy: 2)
         let contentMinX = windowFrame.minX + 13
         let contentMaxX = windowFrame.maxX - 13
 
@@ -214,7 +216,7 @@ final class ActivityUITests: XCTestCase {
 #endif
     }
 
-    func testAntigravityQuotaGroupsAndOrderStayInside420pt() {
+    func testAntigravityQuotaGroupsAndOrderStayInsidePanelWidth() {
 #if DEBUG
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -226,7 +228,7 @@ final class ActivityUITests: XCTestCase {
         let window = app.windows.firstMatch
         XCTAssertTrue(window.waitForExistence(timeout: 10), app.debugDescription)
         let windowFrame = window.frame
-        XCTAssertEqual(windowFrame.width, 420, accuracy: 2)
+        XCTAssertEqual(windowFrame.width, Self.expectedPanelWidth, accuracy: 2)
         let contentMinX = windowFrame.minX + 13
         let contentMaxX = windowFrame.maxX - 13
 
@@ -238,7 +240,7 @@ final class ActivityUITests: XCTestCase {
         XCTAssertTrue(window.staticTexts["72%"].exists, app.debugDescription)
         XCTAssertTrue(window.staticTexts["100%"].exists, app.debugDescription)
 
-        // 校验短窗（5小时）排在周窗前，且全部可见文字不越出 420pt 页边距
+        // 校验短窗（5小时）排在周窗前，且全部可见文字不越出面板页边距
         let fiveHour = window.staticTexts["5小时"].firstMatch
         let weekly = window.staticTexts["周"].firstMatch
         XCTAssertTrue(fiveHour.exists && weekly.exists)

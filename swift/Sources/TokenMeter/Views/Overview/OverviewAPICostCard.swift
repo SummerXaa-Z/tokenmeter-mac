@@ -61,9 +61,9 @@ struct OverviewAPICostCard: View {
             Divider()
             subscriptionSection
 
-            Text(pricingPolicyText)
+            Text(pricingSummaryCaption)
                 .font(.system(size: 10)).foregroundStyle(.tertiary)
-                .fixedSize(horizontal: false, vertical: true)
+                .help(pricingPolicyText)
             if let coverageNote {
                 Text(coverageNote)
                     .font(.system(size: 10)).foregroundStyle(.tertiary)
@@ -151,6 +151,13 @@ struct OverviewAPICostCard: View {
             cny.total,
             1 / rate
         )
+    }
+
+    private var pricingSummaryCaption: String {
+        let source = summary.sourceLabels.isEmpty
+            ? "公开参考价"
+            : "\(summary.sourceLabels.joined(separator: " + ")) 参考价"
+        return "\(source)（核对 \(APIReferencePricingCatalog.observedAt)）· 仅作参考，非账单"
     }
 
     private var pricingPolicyText: String {

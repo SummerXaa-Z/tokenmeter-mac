@@ -27,8 +27,8 @@ struct OverviewView: View {
         let entries = toolEntries(for: data)
         VStack(spacing: 0) {
             topGlassToolbar
-            Divider().opacity(0.32)
-            ScrollView {
+            Divider().opacity(0.14)
+            ScrollView(.vertical, showsIndicators: false) {
                 VStack(spacing: 10) {
                     if let error = historyReader.error ?? state.historyPersistenceError {
                         Card {
@@ -67,7 +67,8 @@ struct OverviewView: View {
                     }
                     OverviewSubscriptionQuotaCard(
                         snapshot: subscriptionQuotaSnapshot,
-                        statuses: subscriptionQuotaStatuses
+                        statuses: subscriptionQuotaStatuses,
+                        onOpenSource: onOpenSource
                     )
                     if data.periodTotal > 0 {
                         OverviewTrendCard(snapshot: data, range: range)
@@ -139,6 +140,7 @@ struct OverviewView: View {
                 .padding(.horizontal, 14)
                 .padding(.top, 10)
                 .padding(.bottom, 14)
+                .background(ScrollIndicatorHider())
             }
             .scrollIndicators(.hidden)
         }
@@ -152,21 +154,13 @@ struct OverviewView: View {
     /// 固定在滚动区上方，首屏节省约 55pt 纵向空间，滚动到任何位置都可一键切换或刷新。
     private var topGlassToolbar: some View {
         HStack(spacing: 8) {
-            HStack(spacing: 7) {
-                SectionIconBadge(
-                    icon: "gauge.with.dots.needle.50percent",
-                    color: Theme.brand,
-                    size: 26,
-                    iconSize: 13
-                )
-                Text("总览")
-                    .font(Theme.pageTitleFont)
-                    .fixedSize()
-            }
+            Text("总览")
+                .font(Theme.pageTitleFont)
+                .fixedSize()
 
-            Spacer(minLength: 2)
+            Spacer(minLength: 4)
 
-            // 时间范围分段胶囊：外层 Liquid Glass 容器，选中滑块用清晰实感胶囊避免 glass-in-glass 发浑
+            // 时间范围分段胶囊：中性液态玻璃容器 + 高对比实感滑块，不与下方品牌色冲突
             GlassToolbarGroup(spacing: 2) {
                 HStack(spacing: 2) {
                     ForEach(Array(UsageHistoryRange.allCases.enumerated()), id: \.element.id) { index, item in
@@ -176,32 +170,28 @@ struct OverviewView: View {
                         } label: {
                             Text(item.tabTitle)
                                 .font(.system(size: 10.5, weight: selected ? .semibold : .medium))
-                                .foregroundStyle(
-                                    selected
-                                        ? (colorScheme == .dark ? Color.white : Theme.brand)
-                                        : Color.secondary
-                                )
+                                .foregroundStyle(selected ? Color.primary : Color.secondary)
                                 .padding(.horizontal, 8)
-                                .padding(.vertical, 5)
+                                .padding(.vertical, 4)
                                 .background {
                                     if selected {
                                         Capsule()
                                             .fill(
                                                 colorScheme == .dark
-                                                    ? Theme.brand.opacity(0.38)
+                                                    ? Color.white.opacity(0.16)
                                                     : Color.white
                                             )
                                             .overlay(
                                                 Capsule().strokeBorder(
                                                     colorScheme == .dark
-                                                        ? Theme.brand.opacity(0.55)
+                                                        ? Color.white.opacity(0.16)
                                                         : Color.black.opacity(0.06),
                                                     lineWidth: 0.5
                                                 )
                                             )
                                             .shadow(
                                                 color: colorScheme == .dark
-                                                    ? Color.clear : Color.black.opacity(0.07),
+                                                    ? Color.clear : Color.black.opacity(0.06),
                                                 radius: 2, y: 1
                                             )
                                             .matchedGeometryEffect(id: "overviewRangeThumb", in: rangeNamespace)

@@ -25,28 +25,27 @@ struct SettingsSourcesSection: View {
                 ForEach(Array(visibleCodingProviders.enumerated()), id: \.element.id) { index, provider in
                     sourceToggleRow(provider)
                     if index < visibleCodingProviders.count - 1 {
-                        Divider().padding(.leading, 36)
+                        Divider().padding(.leading, 26)
                     }
                 }
                 if !unavailableCodingProviders.isEmpty {
                     if !visibleCodingProviders.isEmpty {
-                        Divider().padding(.leading, 36)
+                        Divider().padding(.leading, 26)
                     }
-                    HStack(alignment: .top, spacing: 9) {
+                    HStack(alignment: .center, spacing: 8) {
                         Image(systemName: "magnifyingglass")
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(.tertiary)
-                            .frame(width: 27, height: 27)
+                            .frame(width: 18, height: 18)
                         Text("未检测到：\(unavailableCodingProviders.map(providerDisplayName).joined(separator: "、"))")
-                            .font(.system(size: 10))
+                            .font(.system(size: 10.5))
                             .foregroundStyle(.tertiary)
                             .fixedSize(horizontal: false, vertical: true)
-                            .padding(.top, 6)
                         Spacer(minLength: 0)
                     }
-                    .padding(.top, visibleCodingProviders.isEmpty ? 0 : 7)
+                    .padding(.top, visibleCodingProviders.isEmpty ? 0 : 6)
                 }
-                Divider().padding(.vertical, 7)
+                Divider().padding(.vertical, 6)
                 codexLiveQuotaToggle
             }
         }
@@ -57,50 +56,47 @@ struct SettingsSourcesSection: View {
             get: { state.codexLiveQuotaEnabled },
             set: { state.setCodexLiveQuotaEnabled($0) }
         )) {
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text("Codex 官方实时配额")
                     .font(.system(size: 12, weight: .semibold))
-                Text("默认关闭。开启后读取本机 Codex 登录态并请求 ChatGPT 官方接口；本地用量统计始终只读会话文件。")
-                    .font(.system(size: 11))
+                Text("请求官方接口查询实时配额")
+                    .font(.system(size: 10.5))
                     .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .toggleStyle(.switch)
+        .controlSize(.mini)
+        .help("默认关闭。开启后读取本机 Codex 登录态并请求 ChatGPT 官方接口；本地用量统计始终只读会话文件。")
         .accessibilityIdentifier("TokenMeter.Settings.CodexLiveQuota")
         .disabled(!state.codexEnabled)
-        .padding(.vertical, 7)
+        .padding(.vertical, 5)
     }
 
     private func sourceToggleRow(_ provider: Provider) -> some View {
         let visibility = visibility(for: provider)
         return Toggle(isOn: sourceBinding(provider)) {
-            HStack(spacing: 9) {
+            HStack(spacing: 8) {
                 Image(systemName: providerIcon(provider))
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(providerColor(provider))
-                    .frame(width: 27, height: 27)
-                    .background(
-                        providerColor(provider).opacity(0.12),
-                        in: RoundedRectangle(cornerRadius: 7)
-                    )
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
+                    .frame(width: 18, height: 18)
+                VStack(alignment: .leading, spacing: 1.5) {
+                    HStack(spacing: 5) {
                         Text(providerDisplayName(provider))
-                            .font(.system(size: 12, weight: .semibold))
-                        Text(provider == .cursor ? "账户" : "本地")
-                            .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 1)
-                            .background(.quaternary, in: Capsule())
+                            .font(.system(size: 12, weight: .medium))
+                        if provider == .cursor {
+                            Text("账户")
+                                .font(.system(size: 9.5, weight: .medium))
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1)
+                                .background(.quaternary, in: Capsule())
+                        }
                         if !visibility.available {
                             Text("未检测到").font(.system(size: 10)).foregroundStyle(.secondary)
                         }
                     }
-                    Text(providerSubtitle(provider))
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
                     if let explanation = visibility.unavailableExplanation {
                         Text(explanation)
                             .font(.system(size: 10)).foregroundStyle(.secondary)
@@ -112,9 +108,11 @@ struct SettingsSourcesSection: View {
             }
         }
         .toggleStyle(.switch)
+        .controlSize(.mini)
+        .help(providerSubtitle(provider))
         .accessibilityLabel(providerDisplayName(provider))
         .accessibilityHint(visibility.unavailableExplanation ?? providerSubtitle(provider))
-        .padding(.vertical, 7)
+        .padding(.vertical, 5.5)
         .accessibilityIdentifier("TokenMeter.Settings.Source.\(provider.rawValue)")
     }
 

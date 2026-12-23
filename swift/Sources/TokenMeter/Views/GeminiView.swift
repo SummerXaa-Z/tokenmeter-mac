@@ -31,7 +31,7 @@ struct GeminiView: View {
     private var header: some View {
         SourceDashboardHeader(
             icon: "sparkle.magnifyingglass",
-            title: "Gemini CLI Monitor",
+            title: "Gemini CLI",
             color: Theme.gemini,
             process: state.gemini.proc,
             refreshing: state.gemini.loading,
@@ -45,8 +45,8 @@ struct GeminiView: View {
         let today = result.day(on: DateUtil.key(now))
         return Card {
             VStack(alignment: .leading, spacing: 8) {
-                Label("今日用量", systemImage: "sun.max")
-                    .font(.system(size: 12, weight: .semibold))
+                Text("今日用量")
+                    .font(Theme.cardTitleFont)
                 HStack(spacing: 0) {
                     SourceMetric(title: "Token", value: (today?.totalTokens).map(Fmt.tokensShort) ?? "—")
                     SourceMetric(title: "消息", value: (today?.messageCount).map(Fmt.int) ?? "—")
@@ -89,8 +89,8 @@ struct GeminiView: View {
     private func modelsCard(_ result: GeminiUsageResult) -> some View {
         Card {
             VStack(alignment: .leading, spacing: 8) {
-                Label("模型分布（近 7 天）", systemImage: "cpu")
-                    .font(.system(size: 12, weight: .semibold))
+                Text("模型分布（近 7 天）")
+                    .font(Theme.cardTitleFont)
                 if result.models.isEmpty {
                     Text("暂无数据").font(.system(size: 11)).foregroundStyle(.secondary)
                 } else {

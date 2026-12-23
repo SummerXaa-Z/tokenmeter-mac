@@ -27,41 +27,39 @@ struct SettingsAlertsSection: View {
                         Text("Claude").tag("claude")
                         Text("Codex 额度").tag("codex")
                     }
-                    // 多选项走原生菜单，避免在 420pt 窄面板内撑宽页面。
+                    // 多选项走原生菜单，避免在 376pt 窄面板内撑宽页面。
                     .pickerStyle(.menu)
                     .labelsHidden()
+                    .controlSize(.small)
+                    .help("「最紧绷额度」自动盯全平台剩余最低的订阅窗口；「今日 API 等价」汇总今日已计价参考消耗；「全部」为今日已启用 Coding 来源合计。")
                     .accessibilityIdentifier("TokenMeter.Settings.MenubarInfoMode")
                     menubarPreviewStrip
-                    Text("「最紧绷额度」自动盯全平台剩余最低的订阅窗口；「今日 API 等价」按公开参考价汇总今日已计价消耗（缺价不按 $0 计算）；「全部」为今日所有已启用 Coding 来源合计。")
-                        .font(.system(size: 11)).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
 
                 Divider()
-                Toggle(isOn: Binding(
-                    get: { interaction.notificationsOn },
-                    set: { value in
-                        store.notificationsEnabled = value
-                        interaction.notificationsOn = value
-                        Notifier.requestAuthorizationIfEnabled(value)
-                        NotificationCenter.default.post(
-                            name: .statusRefreshRequested,
-                            object: nil
-                        )
+                HStack(alignment: .center, spacing: 8) {
+                    Toggle(isOn: Binding(
+                        get: { interaction.notificationsOn },
+                        set: { value in
+                            store.notificationsEnabled = value
+                            interaction.notificationsOn = value
+                            Notifier.requestAuthorizationIfEnabled(value)
+                            NotificationCenter.default.post(
+                                name: .statusRefreshRequested,
+                                object: nil
+                            )
+                        }
+                    )) {
+                        VStack(alignment: .leading, spacing: 1.5) {
+                            Text("系统通知").font(.system(size: 12, weight: .semibold))
+                            Text("额度 ≤10%、超阈值或余额过低时提醒")
+                                .font(.system(size: 10.5)).foregroundStyle(.secondary)
+                        }
                     }
-                )) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("系统通知").font(.system(size: 12, weight: .semibold))
-                        Text("Codex / Kimi / 智谱 / 方舟 / Antigravity 额度 ≤10%、Claude 超阈值或 DeepSeek 余额过低时，仅在越线时提醒一次")
-                            .font(.system(size: 11)).foregroundStyle(.secondary)
-                    }
-                }
-                HStack {
-                    Text("推样例立即发送周报与各告警样例（id 与真实通知同键），点横幅验证各自跳转，通知中心按组折叠。")
-                        .font(.system(size: 11)).foregroundStyle(.secondary)
-                    Spacer()
+                    Spacer(minLength: 4)
                     Button("推样例") { pushAlertSamples() }
                         .controlSize(.small)
+                        .help("发送周报与告警通知样例，点击横幅可验证跳转")
                 }
                 if !interaction.samplePushStatus.isEmpty {
                     Text(interaction.samplePushStatus)
@@ -82,12 +80,13 @@ struct SettingsAlertsSection: View {
                         )
                     }
                 )) {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 1.5) {
                         Text("额度提前耗尽预测").font(.system(size: 12, weight: .semibold))
-                        Text("周、月等长窗口按当前速度会在重置前用完时提醒一次，窗口过 20% 后才判断；5 小时窗不提醒")
-                            .font(.system(size: 11)).foregroundStyle(.secondary)
+                        Text("长窗口按当前速率预计耗尽前提醒")
+                            .font(.system(size: 10.5)).foregroundStyle(.secondary)
                     }
                 }
+                .help("周、月等长窗口过 20% 后按当前速度外推，预计重置前耗尽时提醒一次；5 小时窗不提醒。")
 
                 Divider()
                 let digestPreview = historyReader.canUseSnapshot ? WeeklyDigest.message(
@@ -99,16 +98,14 @@ struct SettingsAlertsSection: View {
                     get: { store.weeklyDigestEnabled },
                     set: { store.weeklyDigestEnabled = $0 }
                 )) {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 1.5) {
                         Text("每周一用量周报").font(.system(size: 12, weight: .semibold))
-                        Text("周一至周三上午 9 点后推一条上周摘要：合计、环比、主力来源、API 等价金额与订阅回本倍数；上周没有用量则跳过")
-                            .font(.system(size: 11)).foregroundStyle(.secondary)
+                        Text("周一推送上周用量与订阅回本摘要")
+                            .font(.system(size: 10.5)).foregroundStyle(.secondary)
                     }
                 }
-                HStack {
-                    Text("受上方「系统通知」总开关控制；预览立即推一条当前内容，点击横幅回总览。")
-                        .font(.system(size: 11)).foregroundStyle(.secondary)
-                    Spacer()
+                .help("周一至周三上午 9 点后推一条上周摘要；受上方「系统通知」总开关控制，上周无用量则跳过。")
+                HStack(spacing: 8) {
                     Button("预览") {
                         guard historyReader.canUseSnapshot, let digestPreview else {
                             showSampleStatus(historyReader.unavailableMessage)
@@ -122,19 +119,17 @@ struct SettingsAlertsSection: View {
                     }
                     .controlSize(.small)
                     .disabled(digestPreview == nil)
-                }
-                HStack {
+                    .help("立即推送一条当前周报预览，点击横幅返回总览")
                     Button("导出上周 CSV") { exportLastWeekCSV() }
                         .controlSize(.small)
                         .disabled(!historyReader.canUseSnapshot)
-                    Text("与周报同口径：上周周一到周日，末尾同样附汇总与订阅回本行")
-                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                        .help("与周报同口径：上周周一到周日，末尾附汇总与订阅回本行")
                     Spacer()
                 }
                 SettingsHistoryAvailabilityLine()
                 if historyReader.canUseSnapshot, digestPreview == nil {
-                    Text("上周没有已保存用量，暂无周报预览。")
-                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                    Text("上周暂无已保存用量")
+                        .font(.system(size: 10.5)).foregroundStyle(.secondary)
                 }
                 if !interaction.digestExportStatus.isEmpty {
                     Text(interaction.digestExportStatus)
@@ -159,9 +154,8 @@ struct SettingsAlertsSection: View {
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
-                    Text("达到阈值后图标变橙，达到 1.5 倍变红；通知开启时同步提醒。")
-                        .font(.system(size: 11)).foregroundStyle(.secondary)
                 }
+                .help("达到阈值后图标变橙，达到 1.5 倍变红；通知开启时同步提醒。")
                 .disabled(!state.claudeEnabled || !ClaudeUsage.isAvailable)
 
                 Divider()

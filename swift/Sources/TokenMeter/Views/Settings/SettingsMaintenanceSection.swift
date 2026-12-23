@@ -24,6 +24,7 @@ struct SettingsMaintenanceSection: View {
                             interaction.autoUpdateOn = value
                         }
                     ))
+                    .font(Theme.detailFont)
                     HStack {
                         Button(updateButtonTitle) { updateAction() }.disabled(updateBusy)
                         Spacer()
@@ -40,8 +41,9 @@ struct SettingsMaintenanceSection: View {
                 VStack(alignment: .leading, spacing: 7) {
                     Label("用量导出", systemImage: "square.and.arrow.up")
                         .font(.system(size: 12, weight: .semibold))
-                    Text("按天导出本机已积累的全部来源 Token、平台费用与 API 等价，可选范围（近 N 天为滚动窗口、含今天；自定义按自然日、含两端），末尾的汇总与订阅回本行随所选范围重新计算；CSV 纯本地生成。")
-                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                    Text("按天导出本机用量与回本汇总 CSV")
+                        .font(.system(size: 10.5)).foregroundStyle(.secondary)
+                        .help("导出本机已积累的全部来源 Token、平台费用与 API 等价；近 N 天为滚动窗口含今天，自定义含起止日，纯本地生成。")
                     HStack {
                         Picker("范围", selection: $interaction.usageExportPreset) {
                             Text("全部").tag(ExportPreset.all)
@@ -49,18 +51,23 @@ struct SettingsMaintenanceSection: View {
                             Text("近90天").tag(ExportPreset.d90)
                             Text("自定义").tag(ExportPreset.custom)
                         }
+                        .labelsHidden()
+                        .accessibilityLabel("导出范围")
                         .pickerStyle(.segmented)
-                        .frame(width: 248)
+                        .frame(width: 224)
                         Spacer()
                     }
                     if interaction.usageExportPreset == .custom {
-                        HStack(spacing: 12) {
+                        HStack(spacing: 10) {
                             DatePicker(
-                                "起", selection: $interaction.exportCustomStart, in: ...interaction.exportCustomEnd)
+                                "起", selection: $interaction.exportCustomStart,
+                                in: ...interaction.exportCustomEnd,
+                                displayedComponents: .date)
                             // 「止」带下界:起止双向约束,选不出倒置窗口
                             DatePicker(
                                 "止", selection: $interaction.exportCustomEnd,
-                                in: interaction.exportCustomStart...now)
+                                in: interaction.exportCustomStart...now,
+                                displayedComponents: .date)
                         }
                         .datePickerStyle(.compact)
                     }
@@ -86,9 +93,10 @@ struct SettingsMaintenanceSection: View {
                         ForEach(health.entries) { entry in
                             sourceHealthRow(entry, now: health.checkedAt)
                         }
-                        Text("检查于 \(health.checkedAt.formatted(date: .omitted, time: .shortened)) · 只读各来源本地数据的路径、最后写入时间与最近一次采集的成败、耗时，不读取内容；工具是否在运行见各来源页。")
+                        Text("检查于 \(health.checkedAt.formatted(date: .omitted, time: .shortened))")
                             .font(.system(size: 10))
                             .foregroundStyle(.tertiary)
+                            .help("只读各来源本地数据的路径、最后写入时间与最近一次采集的成败和耗时，不读取会话内容。")
                     } else {
                         Text("正在检查各来源的本地数据路径…")
                             .font(.system(size: 11)).foregroundStyle(.secondary)
@@ -113,8 +121,8 @@ struct SettingsMaintenanceSection: View {
                 VStack(alignment: .leading, spacing: 7) {
                     Label("脱敏诊断", systemImage: "stethoscope")
                         .font(.system(size: 12, weight: .semibold))
-                    Text("导出版本、系统、签名、数据源与工具状态；不包含凭据或会话内容。")
-                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                    Text("导出版本与数据源状态（不含凭据和会话）")
+                        .font(.system(size: 10.5)).foregroundStyle(.secondary)
                     HStack {
                         Button("导出诊断信息") { exportDiagnostics() }
                         Spacer()

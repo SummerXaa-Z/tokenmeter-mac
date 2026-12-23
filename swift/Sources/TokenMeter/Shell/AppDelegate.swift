@@ -100,7 +100,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // SwiftUI 根视图塞进 popover
         popover = NSPopover()
-        popover.contentSize = NSSize(width: 420, height: 600)
+        popover.contentSize = NSSize(width: Theme.panelWidth, height: Theme.panelHeight)
         popover.behavior = .transient   // 点外部自动收起
         popover.animates = true
         popover.contentViewController = NSHostingController(
@@ -664,14 +664,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showContextMenu() {
         let menu = NSMenu()
-        menu.addItem(NSMenuItem(title: "显示主面板", action: #selector(openPanel), keyEquivalent: ""))
-        menu.addItem(NSMenuItem(title: "打开 DeepSeek 开放平台", action: #selector(openPlatform), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: "打开总览", action: #selector(openPanel), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: "立即刷新", action: #selector(refreshFromMenu), keyEquivalent: "r"))
+        menu.addItem(NSMenuItem(title: "设置…", action: #selector(openSettingsFromMenu), keyEquivalent: ","))
+        if appState.deepseekEnabled {
+            menu.addItem(.separator())
+            menu.addItem(NSMenuItem(title: "打开 DeepSeek 开放平台", action: #selector(openPlatform), keyEquivalent: ""))
+        }
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "退出", action: #selector(quit), keyEquivalent: "q"))
         for item in menu.items { item.target = self }
         statusItem.menu = menu
         statusItem.button?.performClick(nil)
         statusItem.menu = nil   // 弹完即解绑，恢复左键 toggle
+    }
+
+    @objc private func refreshFromMenu() {
+        appState.refreshEnabledSources(trigger: .scheduled)
+        requestQuotaBadgeRefresh()
+    }
+
+    @objc private func openSettingsFromMenu() {
+        openPanelForNotification(.settings)
     }
 
     @objc private func openPanel() {

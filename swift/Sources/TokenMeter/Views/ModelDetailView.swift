@@ -83,8 +83,14 @@ struct ModelDetailView: View {
                         .chartXSelection(value: $hoverDate)
                         .tokenYAxis()
                         .chartXAxis {
-                            AxisMarks { _ in
-                                AxisValueLabel().font(Theme.chartAxisFont).foregroundStyle(.secondary)
+                            AxisMarks { value in
+                                AxisValueLabel {
+                                    if let label = value.as(String.self) {
+                                        Text(label)
+                                            .font(Theme.chartAxisFont)
+                                            .foregroundStyle(Theme.chartAxisForeground)
+                                    }
+                                }
                             }
                         }
                         .frame(height: 160)

@@ -365,11 +365,8 @@ struct OverviewRankingsCard: View {
         let total = values.values.compactMap { $0 }.reduce(0, +)
         OverviewSection {
             VStack(alignment: .leading, spacing: 9) {
-                HStack(spacing: 8) {
-                    SectionIconBadge(icon: "list.number", color: Theme.brand, size: 22, iconSize: 11)
-                    Text("模型与 Skills")
-                        .font(Theme.cardTitleFont)
-                }
+                Text("模型与 Skills")
+                    .font(Theme.cardTitleFont)
 
                 HStack {
                     Text("模型榜").font(.system(size: 11, weight: .semibold))
@@ -458,9 +455,6 @@ struct OverviewRankingsCard: View {
                     modelHoverCaption
                 }
 
-                Text("点击模型看明细；悬停查近 30 天用量。")
-                    .font(.system(size: 10)).foregroundStyle(.secondary)
-                    .help("用量按所选范围排序；等价按近 30 天、近 7 天按各自窗口排序。小柱图为近 30 天逐日用量。没有对应窗口明细的行排在末尾，CSV 缺少的数值留空。模型榜保留采集来源；Cursor 只有订阅周期聚合，不混入模型榜。")
                 if let coverageNote {
                     Text(coverageNote)
                         .font(Theme.footnoteFont).foregroundStyle(.secondary)
@@ -470,8 +464,9 @@ struct OverviewRankingsCard: View {
                 HStack(spacing: 6) {
                     Text("Skills 榜").font(.system(size: 11, weight: .semibold))
                     Spacer()
-                    Text("\(range.scopeTitle) · 只认明确调用证据")
-                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                    Text(range.scopeTitle)
+                        .font(Theme.footnoteFont).foregroundStyle(.secondary)
+                        .help("只计工具确认的调用：Claude 统计原生 Skill 工具，Codex 统计读取标准 SKILL.md，Copilot 统计 skill.invoked；普通消息提及不计入。")
                     // 筛选激活时给一颗可点的清除胶囊(与徽标同色系)
                     if let filter = activeSkillSourceFilter {
                         Button {
@@ -530,9 +525,6 @@ struct OverviewRankingsCard: View {
                     skillHoverCaption
                 }
 
-                Text("点击来源筛选，点击 Skill 看明细。")
-                    .font(.system(size: 10)).foregroundStyle(.secondary)
-                    .help("只计工具确认的调用：Claude 统计原生 Skill 工具，Codex 统计实际读取标准 SKILL.md，Copilot 统计 skill.invoked；普通消息提及不计入。点击来源后，次数、近 13 周趋势、详情与导出随筛选变化；再次点击还原。")
                 // 导出反馈行:模型榜与 Skills 榜共用,保存面板点完「存储」后可见
                 ExportFeedbackLine(status: exportStatus ?? previewExportStatus)
             }
@@ -607,15 +599,20 @@ struct OverviewRankingsCard: View {
         hoverEntry?.id ?? previewRowId
     }
 
-    /// 悬停说明行:常驻一行,未悬停时显示占位提示,版面不跳动
+    /// 悬停说明行：固定 14pt 占位，空闲时完全透明不堆提示文案，悬停时原地浮现明细且绝不引起下方卡片跳动。
     private var modelHoverCaption: some View {
-        Text(currentHoverText)
-            .font(Theme.footnoteFont).foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        let text = currentHoverText
+        return Text(text ?? " ")
+            .font(Theme.footnoteFont)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.82)
+            .frame(maxWidth: .infinity, minHeight: 14, maxHeight: 14, alignment: .leading)
+            .opacity(text == nil ? 0 : 1)
+            .accessibilityHidden(text == nil)
     }
 
-    private var currentHoverText: String {
+    private var currentHoverText: String? {
         if let previewTextOverride { return previewTextOverride }
         // 迷你柱单日悬停最具体,优先于整行合计
         if let day = sparkDay ?? previewSparkDay,
@@ -629,9 +626,7 @@ struct OverviewRankingsCard: View {
             ?? filteredModels.first(where: { $0.id == previewRowId }) {
             return Self.hoverText(for: entry, state: state, persisted: persisted)
         }
-        // 未悬停:占位提示占住同一行高,悬停时版面不跳;附当前排序档,
-        // 切档后说明行自证口径(文案保持单行放得下,长档名也不截断)
-        return "悬停看近 7/30 天 Token、API 等价与活跃天数 · 当前按\(activeSort.rawValue)排序"
+        return nil
     }
 
     /// 迷你趋势的近 30 天日序列(升序、含补零天);夹具注入优先,
@@ -681,16 +676,20 @@ struct OverviewRankingsCard: View {
         Self.skills(skillRankings.entries, filteredBy: activeSkillSourceFilter)
     }
 
-    /// Skills 榜悬停说明行:常驻一行,未悬停时显示占位提示,版面不跳。
-    /// 单周悬停最具体,优先于整行来源拆解。
+    /// Skills 榜悬停说明行：固定 14pt 占位，空闲透明、悬停原地显示，避免鼠标移离时下方卡片位移。
     private var skillHoverCaption: some View {
-        Text(currentSkillHoverText)
-            .font(Theme.footnoteFont).foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        let text = currentSkillHoverText
+        return Text(text ?? " ")
+            .font(Theme.footnoteFont)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.82)
+            .frame(maxWidth: .infinity, minHeight: 14, maxHeight: 14, alignment: .leading)
+            .opacity(text == nil ? 0 : 1)
+            .accessibilityHidden(text == nil)
     }
 
-    private var currentSkillHoverText: String {
+    private var currentSkillHoverText: String? {
         if let week = skillSparkWeek ?? previewSkillSparkWeek,
            let series = skillWeeklyCounts(name: week.name),
            series.indices.contains(week.weekIndex)
@@ -701,7 +700,6 @@ struct OverviewRankingsCard: View {
         let activeHoverSkill = visibleSkills.first { $0.id == hoverSkill?.id }
         return activeHoverSkill.map(Self.hoverSkillText)
             ?? previewSkillEntry.map(Self.hoverSkillText)
-            ?? "悬停 Skill 行看各来源调用次数"
     }
 
     private func rankingRow(
@@ -765,40 +763,51 @@ struct OverviewRankingsCard: View {
         activeFilter: HistorySource? = nil
     ) -> some View {
         VStack(spacing: 5) {
-            Button {
-                onOpenSkill(entry, activeSkillSourceFilter, skillRankings.enabledSources)
-            } label: {
-              HStack(spacing: 7) {
-                Image(systemName: "sparkles")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Theme.brand)
-                Text(entry.name).font(.system(size: 11, weight: .medium)).lineLimit(1)
-                Spacer(minLength: 4)
-                Text("\(Fmt.int(entry.invocationCount))次")
-                    .font(Theme.detailFont).monospacedDigit().foregroundStyle(.secondary).fixedSize()
-                Text("\(Int((entry.share * 100).rounded()))%")
-                    .font(Theme.rowTitleFont).monospacedDigit().frame(width: 35, alignment: .trailing)
-              }
-              .frame(minHeight: Theme.minimumControlSize)
-              .contentShape(Rectangle())
-            }
-            .buttonStyle(.borderless)
-            WrappingHStack(spacing: 4) {
-                ForEach(entry.sources) { sourceCount in
-                    // 来源筛选是独立按钮，不能嵌套在打开详情的按钮中。
-                    Button {
-                        onSourceTap?(sourceCount.source)
-                    } label: {
-                        sourceBadge(
-                            sourceCount.source,
-                            active: sourceCount.source == activeFilter)
-                            .frame(minHeight: Theme.minimumControlSize)
+            HStack(spacing: 6) {
+                Button {
+                    onOpenSkill(entry, activeSkillSourceFilter, skillRankings.enabledSources)
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundStyle(Theme.brand)
+                        Text(entry.name)
+                            .font(Theme.rowTitleFont)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
                     }
-                    .buttonStyle(.borderless)
-                    .help("只看 \(sourceCount.source.overviewName) 的 Skill 调用")
-                    .accessibilityLabel("筛选 \(sourceCount.source.overviewName) 的 Skill 调用")
-                    .accessibilityValue(sourceCount.source == activeFilter ? "已筛选" : "未筛选")
-            }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                // 来源筛选是独立按钮，不能嵌套在打开详情的按钮中，与名称同行排列保持紧凑节奏
+                HStack(spacing: 3) {
+                    ForEach(entry.sources) { sourceCount in
+                        Button {
+                            onSourceTap?(sourceCount.source)
+                        } label: {
+                            sourceBadge(
+                                sourceCount.source,
+                                active: sourceCount.source == activeFilter)
+                        }
+                        .buttonStyle(.borderless)
+                        .help("只看 \(sourceCount.source.overviewName) 的 Skill 调用")
+                        .accessibilityLabel("筛选 \(sourceCount.source.overviewName) 的 Skill 调用")
+                        .accessibilityValue(sourceCount.source == activeFilter ? "已筛选" : "未筛选")
+                    }
+                }
+                Spacer(minLength: 4)
+                Button {
+                    onOpenSkill(entry, activeSkillSourceFilter, skillRankings.enabledSources)
+                } label: {
+                    HStack(spacing: 6) {
+                        Text("\(Fmt.int(entry.invocationCount))次")
+                            .font(Theme.detailFont).monospacedDigit().foregroundStyle(.secondary).fixedSize()
+                        Text("\(Int((entry.share * 100).rounded()))%")
+                            .font(Theme.rowTitleFont).monospacedDigit().frame(width: 35, alignment: .trailing)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
             }
             HStack(spacing: 10) {
                 QuotaBar(progress: entry.share, tint: Theme.brand)

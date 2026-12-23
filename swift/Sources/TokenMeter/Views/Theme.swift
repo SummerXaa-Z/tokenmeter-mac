@@ -22,43 +22,50 @@ enum Theme {
     static let qwen = Color(hex: 0x615CED)          // Qwen 蓝紫
     static let zhipu = Color(hex: 0x3859FF)         // 智谱品牌蓝
 
-    static let panelWidth: CGFloat = 420
+    static let panelWidth: CGFloat = 376
     static let panelHeight: CGFloat = 600
-    static let corner: CGFloat = 14
-    static let insetCorner: CGFloat = 10
+    static let corner: CGFloat = 12
+    static let insetCorner: CGFloat = 8
 
-    // 字号刻度（420pt 弹窗内的完整层级，新代码一律取这些档位，不再引入新的魔法数字）：
-    //   28 hero 数字 · 15 页标题 · 13 设置段标题 · 12 卡片/连接标题 ·
+    // 字号刻度（376pt 弹窗内的完整层级，新代码一律取这些档位，不再引入新的魔法数字）：
+    //   26 hero 数字 · 14.5 页标题 · 12 卡片/连接标题 ·
     //   11 行标题(semibold)与正文细节(regular) · 10 脚注、徽章与 tertiary 说明。
-    static let heroFont = Font.system(size: 28, weight: .bold, design: .rounded)
-    static let pageTitleFont = Font.system(size: 15, weight: .bold)
-    static let sectionTitleFont = Font.system(size: 13, weight: .bold)
+    static let heroFont = Font.system(size: 26, weight: .bold, design: .rounded)
+    static let pageTitleFont = Font.system(size: 14.5, weight: .semibold)
+    static let sectionTitleFont = Font.system(size: 12.5, weight: .semibold)
     static let cardTitleFont = Font.system(size: 12, weight: .semibold)
     static let rowTitleFont = Font.system(size: 11, weight: .semibold)
     static let detailFont = Font.system(size: 11)
     static let footnoteFont = Font.system(size: 10)
     static let badgeFont = Font.system(size: 10, weight: .semibold)
     static let chartAxisFont = Font.system(size: 10)
+    static let chartAxisForeground = Color.primary.opacity(0.55)
+    static func chartAxisColor(for colorScheme: ColorScheme) -> Color {
+        colorScheme == .dark ? Color.white.opacity(0.58) : Color.black.opacity(0.55)
+    }
+    static func chartGridColor(for colorScheme: ColorScheme) -> Color {
+        colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.07)
+    }
     static let minimumControlSize: CGFloat = 28
 
-    // 降低透明度或离屏渲染时使用的干净分组画布底色，确保亮色白卡与暗色玻璃卡层次分明。
+    // 纯中性分组画布底色，不掺杂色偏，让数据色与系统玻璃材质自然协调。
     static func canvasColor(for colorScheme: ColorScheme) -> Color {
-        colorScheme == .dark ? Color(hex: 0x15171C) : Color(hex: 0xF2F4F8)
+        colorScheme == .dark ? Color(hex: 0x161618) : Color(hex: 0xF4F4F6)
     }
 
     static func cardFill(for colorScheme: ColorScheme, reduceTransparency: Bool) -> Color {
         if colorScheme == .dark {
-            return Color.white.opacity(reduceTransparency ? 0.085 : 0.072)
+            return Color.white.opacity(reduceTransparency ? 0.08 : 0.055)
         }
-        return Color.white.opacity(reduceTransparency ? 1.0 : 0.84)
+        return Color.white.opacity(reduceTransparency ? 1.0 : 0.80)
     }
 
     static func insetFill(for colorScheme: ColorScheme) -> Color {
-        colorScheme == .dark ? Color.white.opacity(0.05) : Color.black.opacity(0.035)
+        colorScheme == .dark ? Color.white.opacity(0.045) : Color.black.opacity(0.032)
     }
 
     static func insetStroke(for colorScheme: ColorScheme) -> Color {
-        colorScheme == .dark ? Color.white.opacity(0.09) : Color.black.opacity(0.065)
+        colorScheme == .dark ? Color.white.opacity(0.085) : Color.black.opacity(0.06)
     }
 }
 
@@ -105,6 +112,50 @@ struct VisualEffectBackground: NSViewRepresentable {
     }
 }
 
+/// 隐藏 macOS 外接鼠标模式下常驻的右侧传统黑色滚动槽，同时保留滚轮与触控板滚动。
+struct ScrollIndicatorHider: NSViewRepresentable {
+    func makeNSView(context: Context) -> HelperView { HelperView() }
+    func updateNSView(_ nsView: HelperView, context: Context) { nsView.applyAndSchedule() }
+
+    final class HelperView: NSView {
+        override func viewDidMoveToSuperview() {
+            super.viewDidMoveToSuperview()
+            applyAndSchedule()
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            applyAndSchedule()
+        }
+
+        override func layout() {
+            super.layout()
+            apply()
+        }
+
+        func applyAndSchedule() {
+            apply()
+            DispatchQueue.main.async { [weak self] in
+                self?.apply()
+            }
+        }
+
+        func apply() {
+            guard let scrollView = enclosingScrollView else { return }
+            if scrollView.scrollerStyle != .overlay { scrollView.scrollerStyle = .overlay }
+            if scrollView.hasVerticalScroller { scrollView.hasVerticalScroller = false }
+            if scrollView.hasHorizontalScroller { scrollView.hasHorizontalScroller = false }
+            if !scrollView.autohidesScrollers { scrollView.autohidesScrollers = true }
+            if let scroller = scrollView.verticalScroller, !scroller.isHidden {
+                scroller.isHidden = true
+            }
+            if let scroller = scrollView.horizontalScroller, !scroller.isHidden {
+                scroller.isHidden = true
+            }
+        }
+    }
+}
+
 /// 面板底层画布：macOS 26+ 在真实 NSPopover 中保持通透让系统 Liquid Glass 透出，
 /// 顶部叠加一缕极轻的品牌环境光；macOS 14–15 回退到 HUD 毛玻璃；
 /// 开启「降低透明度」或离屏渲染时回退到高对比分组画布色。
@@ -114,26 +165,12 @@ struct PopoverBackdropView: View {
     @Environment(\.isOffscreenRender) private var isOffscreenRender
 
     var body: some View {
-        ZStack {
-            if isOffscreenRender || reduceTransparency {
-                Theme.canvasColor(for: colorScheme)
-            } else if #available(macOS 26.0, *) {
-                Color.clear
-            } else {
-                VisualEffectBackground(material: .hudWindow)
-            }
-
-            // 顶部一缕极轻的品牌色环境光，给玻璃和分层卡片增加空间景深
-            RadialGradient(
-                colors: [
-                    Theme.brand.opacity(colorScheme == .dark ? 0.11 : 0.045),
-                    Color.clear,
-                ],
-                center: .top,
-                startRadius: 12,
-                endRadius: 280
-            )
-            .allowsHitTesting(false)
+        if isOffscreenRender || reduceTransparency {
+            Theme.canvasColor(for: colorScheme)
+        } else if #available(macOS 26.0, *) {
+            Color.clear
+        } else {
+            VisualEffectBackground(material: .hudWindow)
         }
     }
 }
@@ -272,6 +309,81 @@ struct InsetSurface<Content: View>: View {
 // 所有 token 数量图表共用的 Y 轴：tokensShort 格式（30M / 1.2B），
 // 替代 Swift Charts 默认的刻度文案。Charts 给出的刻度值是 Double，
 // 必须走 Double 分支，否则自定义标签落空、回退到系统默认格式。
+private struct TokenYAxisModifier: ViewModifier {
+    let desiredCount: Int
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        let labelColor = Theme.chartAxisColor(for: colorScheme)
+        let gridColor = Theme.chartGridColor(for: colorScheme)
+        content.chartYAxis {
+            AxisMarks(values: .automatic(desiredCount: desiredCount)) { v in
+                AxisGridLine().foregroundStyle(gridColor)
+                AxisValueLabel {
+                    if let n = v.as(Int.self) {
+                        Text(Fmt.tokensShort(n))
+                            .font(Theme.chartAxisFont)
+                            .foregroundStyle(labelColor)
+                    } else if let d = v.as(Double.self) {
+                        Text(Fmt.tokenAxisLabel(d))
+                            .font(Theme.chartAxisFont)
+                            .foregroundStyle(labelColor)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct NumericYAxisModifier: ViewModifier {
+    let desiredCount: Int
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        let labelColor = Theme.chartAxisColor(for: colorScheme)
+        let gridColor = Theme.chartGridColor(for: colorScheme)
+        content.chartYAxis {
+            AxisMarks(values: .automatic(desiredCount: desiredCount)) { value in
+                AxisGridLine().foregroundStyle(gridColor)
+                AxisValueLabel {
+                    if let number = value.as(Double.self) {
+                        Text(number, format: .number.precision(.significantDigits(1...15)))
+                            .font(Theme.chartAxisFont)
+                            .foregroundStyle(labelColor)
+                    } else if let number = value.as(Int.self) {
+                        Text(number, format: .number)
+                            .font(Theme.chartAxisFont)
+                            .foregroundStyle(labelColor)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct DateXAxisModifier: ViewModifier {
+    let labels: [String: String]
+    let desiredCount: Int
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        let keys = ChartAxisTicks.sampledKeys(Array(labels.keys), maximumCount: desiredCount)
+        let visibleKeys = Set(keys)
+        let labelColor = Theme.chartAxisColor(for: colorScheme)
+        content.chartXAxis {
+            AxisMarks(values: keys) { value in
+                AxisValueLabel {
+                    if let key = value.as(String.self), visibleKeys.contains(key) {
+                        Text(labels[key] ?? Fmt.mmdd(key))
+                            .font(Theme.chartAxisFont)
+                            .foregroundStyle(labelColor)
+                    }
+                }
+            }
+        }
+    }
+}
+
 extension View {
     func glassCapsuleChrome(interactive: Bool = false) -> some View {
         modifier(GlassCapsuleChromeModifier(interactive: interactive))
@@ -282,59 +394,19 @@ extension View {
     }
 
     func tokenYAxis(desiredCount: Int = 5) -> some View {
-        chartYAxis {
-            AxisMarks(values: .automatic(desiredCount: desiredCount)) { v in
-                AxisGridLine().foregroundStyle(Color.primary.opacity(0.06))
-                AxisValueLabel {
-                    if let n = v.as(Int.self) {
-                        Text(Fmt.tokensShort(n))
-                            .font(Theme.chartAxisFont).foregroundStyle(Color.secondary)
-                    } else if let d = v.as(Double.self) {
-                        Text(Fmt.tokenAxisLabel(d))
-                            .font(Theme.chartAxisFont).foregroundStyle(Color.secondary)
-                    }
-                }
-            }
-        }
+        modifier(TokenYAxisModifier(desiredCount: desiredCount))
     }
 
     // Plain numerical axes keep their original units (count, USD, multiple).
     // Significant digits preserve small fractional amounts without forcing
     // currency rounding or abbreviating values as Token units.
     func numericYAxis(desiredCount: Int = 5) -> some View {
-        chartYAxis {
-            AxisMarks(values: .automatic(desiredCount: desiredCount)) { value in
-                AxisGridLine().foregroundStyle(Color.primary.opacity(0.06))
-                AxisValueLabel {
-                    if let number = value.as(Double.self) {
-                        Text(number, format: .number.precision(.significantDigits(1...15)))
-                            .font(Theme.chartAxisFont).foregroundStyle(Color.secondary)
-                    } else if let number = value.as(Int.self) {
-                        Text(number, format: .number)
-                            .font(Theme.chartAxisFont).foregroundStyle(Color.secondary)
-                    }
-                }
-            }
-        }
+        modifier(NumericYAxisModifier(desiredCount: desiredCount))
     }
 
     // Data identity stays a complete date key; only its visible label is abbreviated.
     func dateXAxis(labels: [String: String] = [:], desiredCount: Int = 6) -> some View {
-        let keys = ChartAxisTicks.sampledKeys(Array(labels.keys), maximumCount: desiredCount)
-        let visibleKeys = Set(keys)
-        return chartXAxis {
-            // Keep a single concrete AxisMarks node and guard label emission as
-            // well as tick selection; never label all categorical buckets.
-            AxisMarks(values: keys) { value in
-                AxisValueLabel {
-                    if let key = value.as(String.self), visibleKeys.contains(key) {
-                        Text(labels[key] ?? Fmt.mmdd(key))
-                            .font(Theme.chartAxisFont)
-                            .foregroundStyle(Color.secondary)
-                    }
-                }
-            }
-        }
+        modifier(DateXAxisModifier(labels: labels, desiredCount: desiredCount))
     }
 }
 
@@ -394,8 +466,7 @@ struct WrappingHStack: Layout {
 
 // MARK: - Unified Layered Cards & Progress
 
-/// 统一分层卡片容器：遵循 Apple HIG——控制层用 Liquid Glass，内容层用通透抬升卡片。
-/// 亮色模式为干净高光白卡 + 细发丝描边 + 轻投影；暗色模式为半透明抬升层 + 顶部微高光边。
+/// 统一分层卡片容器：遵循 Apple HIG——控制层用 Liquid Glass，内容层用纯净中性抬升卡片。
 struct Card<Content: View>: View {
     var accentGlow: Color? = nil
     @Environment(\.colorScheme) private var colorScheme
@@ -407,46 +478,23 @@ struct Card<Content: View>: View {
         content
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                ZStack {
-                    shape.fill(Theme.cardFill(for: colorScheme, reduceTransparency: reduceTransparency))
-                    if let accentGlow {
-                        RadialGradient(
-                            colors: [
-                                accentGlow.opacity(colorScheme == .dark ? 0.16 : 0.075),
-                                Color.clear,
-                            ],
-                            center: .topLeading,
-                            startRadius: 6,
-                            endRadius: 210
-                        )
-                        .clipShape(shape)
-                    }
-                }
-            }
-            .overlay {
-                if colorScheme == .dark {
-                    shape.strokeBorder(
-                        LinearGradient(
-                            colors: [
-                                Color.white.opacity(0.18),
-                                Color.white.opacity(0.07),
-                                Color.white.opacity(0.04),
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        ),
-                        lineWidth: 0.75
-                    )
-                } else {
-                    shape.strokeBorder(Color.black.opacity(0.08), lineWidth: 0.5)
-                }
-            }
+            .background(
+                Theme.cardFill(for: colorScheme, reduceTransparency: reduceTransparency),
+                in: shape
+            )
+            .overlay(
+                shape.strokeBorder(
+                    colorScheme == .dark
+                        ? Color.white.opacity(0.09)
+                        : Color.black.opacity(0.065),
+                    lineWidth: 0.5
+                )
+            )
             .shadow(
-                color: colorScheme == .dark ? Color.clear : Color.black.opacity(0.045),
-                radius: 4,
+                color: colorScheme == .dark ? Color.clear : Color.black.opacity(0.035),
+                radius: 3,
                 x: 0,
-                y: 1.5
+                y: 1
             )
             .disclosureGroupStyle(FullRowDisclosureStyle())
     }
@@ -515,28 +563,22 @@ struct QuotaBar: View {
 
     var body: some View {
         let fraction = min(max(progress, 0), 1)
-        let barHeight: CGFloat = 6
+        let barHeight: CGFloat = 5
         return GeometryReader { geo in
             ZStack(alignment: .leading) {
                 Capsule()
-                    .fill(Color.primary.opacity(colorScheme == .dark ? 0.13 : 0.085))
+                    .fill(Color.primary.opacity(colorScheme == .dark ? 0.11 : 0.075))
                     .frame(height: barHeight)
                 if fraction > 0 {
                     Capsule()
-                        .fill(
-                            LinearGradient(
-                                colors: [tint.opacity(0.84), tint],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
+                        .fill(tint)
                         .frame(width: max(barHeight, fraction * geo.size.width), height: barHeight)
                 }
                 if let marker {
                     let x = min(max(marker, 0), 1) * geo.size.width
                     Capsule()
                         .fill(Color.primary.opacity(colorScheme == .dark ? 0.85 : 0.65))
-                        .frame(width: 2, height: 10)
+                        .frame(width: 2, height: 9)
                         .overlay(
                             Capsule()
                                 .strokeBorder(
@@ -549,7 +591,7 @@ struct QuotaBar: View {
             }
             .frame(maxHeight: .infinity, alignment: .center)
         }
-        .frame(height: marker == nil ? barHeight : 10)
+        .frame(height: marker == nil ? barHeight : 9)
     }
 }
 

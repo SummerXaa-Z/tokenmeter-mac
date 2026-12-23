@@ -33,7 +33,7 @@ struct CursorView: View {
     private var header: some View {
         SourceDashboardHeader(
             icon: "cursorarrow.rays",
-            title: "Cursor Monitor",
+            title: "Cursor",
             color: Theme.cursor,
             process: state.cursor.proc,
             showProcessCount: false,
@@ -49,8 +49,8 @@ struct CursorView: View {
         Card {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Label("账户", systemImage: "person.circle")
-                        .font(.system(size: 12, weight: .semibold))
+                    Text("账户")
+                        .font(Theme.cardTitleFont)
                     Spacer()
                     if let plan = r.membership {
                         Text(plan.uppercased())
@@ -76,8 +76,8 @@ struct CursorView: View {
         Card {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Label("订阅周期", systemImage: "calendar.badge.clock")
-                        .font(.system(size: 12, weight: .semibold))
+                    Text("订阅周期")
+                        .font(Theme.cardTitleFont)
                     Spacer()
                     Text("\(Fmt.mmdd(sub.periodStart)) – \(Fmt.mmdd(sub.periodEnd))")
                         .font(.system(size: 11)).foregroundStyle(.secondary)
@@ -127,8 +127,8 @@ struct CursorView: View {
     private func summaryCard(_ r: CursorUsageResult) -> some View {
         Card {
             VStack(alignment: .leading, spacing: 8) {
-                Label("本周期用量", systemImage: "sum")
-                    .font(.system(size: 12, weight: .semibold))
+                Text("本周期用量")
+                    .font(Theme.cardTitleFont)
                 HStack(spacing: 0) {
                     stat("Token", Fmt.tokensShort(r.totalTokens))
                     stat("输出", Fmt.tokensShort(r.totalOutputTokens))
