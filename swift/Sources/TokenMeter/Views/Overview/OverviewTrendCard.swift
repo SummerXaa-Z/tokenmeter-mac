@@ -75,7 +75,8 @@ struct OverviewTrendCard: View {
                             if let hour = point.hour {
                                 BarMark(
                                     x: .value("小时", hour),
-                                    y: .value("Token", point.tokens)
+                                    y: .value("Token", point.tokens),
+                                    width: .fixed(7)
                                 )
                                 .foregroundStyle(by: .value("源", point.source.overviewChartName))
                                 .cornerRadius(2.5)

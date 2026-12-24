@@ -170,7 +170,7 @@ struct OverviewView: View {
                         } label: {
                             Text(item.tabTitle)
                                 .font(.system(size: 10.5, weight: selected ? .semibold : .medium))
-                                .foregroundStyle(selected ? Color.primary : Color.secondary)
+                                .foregroundStyle(selected ? Color.primary : (colorScheme == .dark ? Color.secondary : Color.primary.opacity(0.68)))
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 4)
                                 .background {

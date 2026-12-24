@@ -110,7 +110,7 @@ struct SettingsView: View {
     private func sectionTitle(_ title: String) -> some View {
         Text(title)
             .font(.system(size: 11.5, weight: .semibold))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(colorScheme == .light ? Color.primary.opacity(0.72) : Color.secondary)
             .padding(.leading, 4)
             .padding(.top, 4)
     }
@@ -142,7 +142,7 @@ struct SettingsView: View {
         } label: {
             Text(label)
                 .font(.system(size: 10.5, weight: selected ? .semibold : .medium))
-                .foregroundStyle(selected ? Color.primary : Color.secondary)
+                .foregroundStyle(selected ? Color.primary : (isDark ? Color.secondary : Color.primary.opacity(0.68)))
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, minHeight: 22)
                 .background {

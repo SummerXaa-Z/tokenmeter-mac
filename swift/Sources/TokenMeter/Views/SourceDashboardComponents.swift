@@ -337,7 +337,8 @@ struct SourceHourChart: View {
                     ForEach(bars) { bar in
                         BarMark(
                             x: .value("小时", bar.hour),
-                            y: .value("Token", bar.tokens)
+                            y: .value("Token", bar.tokens),
+                            width: .fixed(7)
                         )
                         .foregroundStyle(color.opacity(bar.tokens > 0 ? 0.92 : 0.16))
                         .cornerRadius(2.5)

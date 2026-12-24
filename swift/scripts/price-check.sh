@@ -9,7 +9,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-APP="build/Build/Products/Debug/TokenMeter.app/Contents/MacOS/TokenMeter"
+DERIVED_DATA="${DERIVED_DATA:-build}"
+APP="$DERIVED_DATA/Build/Products/Debug/TokenMeter.app/Contents/MacOS/TokenMeter"
 CATALOG_JSON="$(mktemp /tmp/tokenmeter-catalog.XXXXXX.json)"
 LIVE_JSON="$(mktemp /tmp/openrouter-models.XXXXXX.json)"
 trap 'rm -f "$CATALOG_JSON" "$LIVE_JSON"' EXIT
@@ -24,7 +25,7 @@ if [[ "${1:-}" != "--no-build" ]]; then
         echo "→ 构建 Debug（源码比构建产物新）…"
         xcodegen generate >/dev/null
         xcodebuild -project TokenMeter.xcodeproj -scheme TokenMeter \
-            -configuration Debug -derivedDataPath build build >/dev/null
+            -configuration Debug -derivedDataPath "$DERIVED_DATA" build >/dev/null
     fi
 fi
 
@@ -84,6 +85,8 @@ def live_rates(model):
     }
 
 def fmt(v):
+    if v is None:
+        return "nil"
     s = f"{v:.6f}".rstrip("0").rstrip(".")
     return s if s else "0"
 
@@ -106,13 +109,19 @@ def paste_line(snapshot, rates, effective):
     if aliases:
         parts.append("aliases: [" + ", ".join(f'"{a}"' for a in aliases) + "]")
     parts.append(f'from: "{effective}"')
-    parts.append(f"input: {fmt(rates['input'])}")
-    parts.append(f"cached: {fmt(rates['cached'])}")
+    input_rate = rates["input"] if rates["input"] is not None else snapshot["perMillion"]["input"]
+    cached_rate = rates["cached"] if rates["cached"] is not None else input_rate
+    output_rate = rates["output"] if rates["output"] is not None else snapshot["perMillion"]["output"]
+    parts.append(f"input: {fmt(input_rate)}")
+    if rates["cached"] is not None:
+        parts.append(f"cached: {fmt(cached_rate)}")
+    else:
+        parts.append(f"cached: {fmt(cached_rate)} /* OpenRouter 未标缓存读价，按输入价保守计 */")
     # 缓存写价与输入同价（或未列出）时省略，走 snapshot() 的缺省（按普通输入计）
-    if rates["cacheWrite"] is not None and changed(rates["cacheWrite"], rates["input"]):
+    if rates["cacheWrite"] is not None and changed(rates["cacheWrite"], input_rate):
         parts.append(f"cacheWrite: {fmt(rates['cacheWrite'])}")
-    parts.append(f"output: {fmt(rates['output'])}")
-    if rates["reasoning"] is not None and rates["reasoning"] != rates["output"]:
+    parts.append(f"output: {fmt(output_rate)}")
+    if rates["reasoning"] is not None and rates["reasoning"] != output_rate:
         parts.append(f"reasoning: {fmt(rates['reasoning'])}")
     head = f'snapshot("{model_id}"'
     if parts:
@@ -137,6 +146,9 @@ for model_id in sorted({s["model"] for s in catalog["snapshots"]}):
     diffs = []
     for key, label in [("input", "输入"), ("cached", "缓存读"), ("output", "输出")]:
         if new[key] is None:
+            # OpenRouter 未标缓存读价且本地已按普通输入价保守对齐时，不误报调价
+            if key == "cached" and not changed(old["cached"], old["input"]):
+                continue
             diffs.append(f"{label}: {fmt(old[key])} → 缺价")
         elif changed(old[key], new[key]):
             diffs.append(f"{label}: {fmt(old[key])} → {fmt(new[key])}")

@@ -1,5 +1,17 @@
 # Changelog
 
+## v3.87.2 — 2026-12-24 — 价格目录刷新（2026-12-24）· 浅色真机液态玻璃验收与对比度精修 · Charts 告警清理
+
+- **内置 API 参考价格目录全面保鲜（`2026-09-30` → `2026-12-24`）**：
+  - 保留全部历史价格快照不变，追加 17 个已收录模型的 `2026-12-24` OpenRouter 调价快照（涵盖 Claude Sonnet 5.5、GPT-5.6 Sol、DeepSeek V4/V4.1、Gemini 3.8 Flash、Kimi K3/K2.7 Code、GLM 4.6–5.3、MiniMax M2.7）。
+  - 新增收录 25 个主流新模型公开参考价，大幅降低新模型「缺价」比例：Anthropic（`claude-opus-5.6`、`claude-sonnet-5.6`、`claude-haiku-5.5`、`claude-fable-5.2`、`claude-mythos-5/5.1/5.2`）、Google Gemini 4/3 系列（`gemini-4-neon`、`gemini-4-carbon`、`gemini-4-argon`、`gemini-4-hydrogen`、`gemini-3-flash-preview`、`gemini-3.1-flash-lite`）、OpenAI（`gpt-5.6-cyber`、`gpt-5.6-sol-pro`、`gpt-5.6-terra-pro`、`gpt-5.6-luna-pro`）、Zhipu（`glm-5.4`、`glm-5v-turbo`）、Kimi（`kimi-k3.1-pro`）、Qwen（`qwen3-coder-flash`、`qwen3-coder-next`、`qwen3.7-flash`、`qwen3.8-max-prime`）与 MiniMax（`minimax-m3.1-flash`、`minimax-m4`）。
+  - 修复 `swift/scripts/price-check.sh`：当 OpenRouter 某模型省略缓存读价（`None`）时不再因格式化空值触发 `TypeError` 中断，支持继承 `DERIVED_DATA`，且当本地已按普通输入价保守对齐时不重复误报。
+- **浅色模式真机液态玻璃验收与细节精修**：
+  - 为 `--ui-smoke-popover` 补齐 `--ui-smoke-appearance=light|dark` 外观注入，新增 `StatusPopoverUITests.testRealStatusPopoverLightAppearanceRendersCleanly`（XCUITest 扩展至 10 项），实拍验证浅色 Liquid Glass 弹窗在深色桌面背景下的透底卡片、单行分段栏与首帧无滚槽表现。
+  - 根据浅色真机实拍微调：提升浅色玻璃底上设置段标题与未选中顶栏分段文字的对比度（`Color.primary.opacity(0.68–0.72)`），确保在深色壁纸上依然清晰易读。
+- **Swift Charts 运行时告警清理**：为 `SourceHourChart` 与 `OverviewTrendCard` 的 24 小时定量 `BarMark` 指定显式柱宽（`width: .fixed(7)`），消除 `Falling back to a fixed dimension size for a mark` 控制台告警。
+- **验证与限制**：`TokenMeterTests` 800/800 通过（含 `2026-12-24` 新老价格快照单测）；`TokenMeterUI` XCUITest 10/10 通过（含真机深/浅双色液态玻璃弹窗实拍）；离屏渲染确定性闸门 128/128 张明暗夹具逐字节一致；Release 元数据验证通过（`v3.87.2`、`com.deepseek.monitor.mac`、`arm64`）。本机无 Developer ID 证书，发行 DMG 为 ad-hoc 签名且未公证。
+
 ## v3.87.1 — 2026-12-24 — 376pt 窄版精修 · 统一纯中性视觉系统 · 设置控件紧凑化 · 清理冗余提示与滚槽修复
 
 - **更利落的 `376 × 600` 弹窗与纯中性 Liquid Glass 材质**：将面板宽度从 `420pt` 收窄至 `376pt`（`AppDelegate` 改用 `Theme.panelWidth`/`Theme.panelHeight`，同步适配热力图 26 周/1 年/2 年格宽与订阅月费行宽）；撤掉顶栏蓝紫光晕与卡片发光底纹，改用纯中性画布与统一 `12pt` 圆角微描边卡片、`5pt` 进度条，并调轻顶栏分割线（`0.14` 透明度）。

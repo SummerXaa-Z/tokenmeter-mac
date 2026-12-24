@@ -265,4 +265,44 @@ final class StatusPopoverUITests: XCTestCase {
         XCTFail("UI interaction validation requires a Debug build")
 #endif
     }
+
+    func testRealStatusPopoverLightAppearanceRendersCleanly() {
+#if DEBUG
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-smoke-popover", "--ui-smoke-appearance=light"]
+        app.launch()
+        defer { app.terminate() }
+
+        let statusItem = app.descendants(matching: .any)["TokenMeter.StatusItem"].firstMatch
+        XCTAssertTrue(statusItem.waitForExistence(timeout: 10), app.debugDescription)
+        statusItem.click()
+
+        let range = app.buttons["TokenMeter.Range.30D"]
+        XCTAssertTrue(range.waitForExistence(timeout: 5), app.debugDescription)
+        let popover = app.popovers.firstMatch
+        XCTAssertTrue(popover.waitForExistence(timeout: 5), app.debugDescription)
+        let overviewScroll = popover.scrollViews.firstMatch
+        XCTAssertTrue(overviewScroll.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertEqual(overviewScroll.frame.width, 376, accuracy: 2, "浅色真弹窗内容宽度应保持 376pt: \(overviewScroll.frame)")
+
+        let lightOverviewShot = XCTAttachment(screenshot: app.screenshot())
+        lightOverviewShot.name = "Real popover light overview"
+        lightOverviewShot.lifetime = .keepAlways
+        add(lightOverviewShot)
+
+        let gear = popover.buttons["打开设置"].firstMatch
+        XCTAssertTrue(gear.waitForExistence(timeout: 5), app.debugDescription)
+        gear.click()
+        let back = popover.buttons["返回上一页"].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 5), app.debugDescription)
+
+        let lightSettingsShot = XCTAttachment(screenshot: app.screenshot())
+        lightSettingsShot.name = "Real popover light settings"
+        lightSettingsShot.lifetime = .keepAlways
+        add(lightSettingsShot)
+#else
+        XCTFail("UI interaction validation requires a Debug build")
+#endif
+    }
 }

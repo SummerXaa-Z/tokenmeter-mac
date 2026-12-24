@@ -194,7 +194,18 @@ final class APICostEstimatorTests: XCTestCase {
     func testOpenRouterCatalogMatchesKimiCodeProductAliases() throws {
         let k3 = try XCTUnwrap(APIReferencePricingCatalog.estimator.estimate(
             model: "k3-agent",
-            usageDate: APIReferencePricingCatalog.observedAt,
+            usageDate: APIReferencePricingCatalog.firstObservedAt,
+            tokens: .init(
+                newInputTokens: 1_000_000,
+                cachedInputTokens: 1_000_000,
+                cacheCreationTokens: 1_000_000,
+                outputTokens: 1_000_000,
+                reasoningOutputTokens: 0
+            )
+        ))
+        let k3Latest = try XCTUnwrap(APIReferencePricingCatalog.estimator.estimate(
+            model: "k3-agent",
+            usageDate: "2026-12-24",
             tokens: .init(
                 newInputTokens: 1_000_000,
                 cachedInputTokens: 1_000_000,
@@ -216,6 +227,7 @@ final class APICostEstimatorTests: XCTestCase {
         ))
 
         XCTAssertEqual(k3.total, 21.3, accuracy: 0.0001)
+        XCTAssertEqual(k3Latest.total, 16.466, accuracy: 0.0001)
         XCTAssertEqual(k26.total, 3.0195, accuracy: 0.0001)
     }
 
@@ -298,7 +310,7 @@ final class APICostEstimatorTests: XCTestCase {
                 ),
             ],
             estimator: APIReferencePricingCatalog.estimator,
-            referenceDate: APIReferencePricingCatalog.observedAt,
+            referenceDate: APIReferencePricingCatalog.firstObservedAt,
             conversionRates: APIReferencePricingCatalog.conversionRatesToUSD
         )
 
@@ -626,7 +638,14 @@ final class APICostEstimatorTests: XCTestCase {
             ModelPriceCheatSheet.caption(model: "V4 Flash", on: "2026-09-27"),
             "$0.0469 / $0.0938 /M"
         )
-        XCTAssertEqual(ModelPriceCheatSheet.caption(model: "kimi-k3"), "$3 / $15 /M")
+        XCTAssertEqual(ModelPriceCheatSheet.caption(model: "kimi-k3", on: "2026-09-30"), "$3 / $15 /M")
+        XCTAssertEqual(ModelPriceCheatSheet.caption(model: "kimi-k3", on: "2026-12-24"), "$0.192 / $15.9 /M")
+        XCTAssertEqual(ModelPriceCheatSheet.caption(model: "opus-5-6", on: "2026-12-24"), "$4 / $20 /M")
+        XCTAssertEqual(ModelPriceCheatSheet.caption(model: "sonnet-5-6", on: "2026-12-24"), "$2 / $10 /M")
+        XCTAssertEqual(ModelPriceCheatSheet.caption(model: "gemini-4-neon", on: "2026-12-24"), "$3 / $15 /M")
+        XCTAssertEqual(ModelPriceCheatSheet.caption(model: "gemini-4-carbon", on: "2026-12-24"), "$4 / $20 /M")
+        XCTAssertEqual(ModelPriceCheatSheet.caption(model: "glm-5.4", on: "2026-12-24"), "$1.4 / $4.4 /M")
+        XCTAssertEqual(ModelPriceCheatSheet.caption(model: "kimi-k3.1-pro", on: "2026-12-24"), "$0.3 / $8 /M")
         XCTAssertNil(ModelPriceCheatSheet.caption(model: "preview-coder-x"))
     }
 }

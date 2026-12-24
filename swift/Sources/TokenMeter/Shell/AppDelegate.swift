@@ -21,6 +21,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if ProcessInfo.processInfo.arguments.contains("--ui-smoke-popover") {
             PreviewData.seed(appState)
             installStatusPopover()
+            if let scheme = smokeColorScheme {
+                popover.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+            }
             return
         }
         // 普通 Debug 窗口供页面级交互验证，跳过正常启动的后台服务。
@@ -103,8 +106,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover.contentSize = NSSize(width: Theme.panelWidth, height: Theme.panelHeight)
         popover.behavior = .transient   // 点外部自动收起
         popover.animates = true
-        popover.contentViewController = NSHostingController(
-            rootView: RootView().environmentObject(appState))
+#if DEBUG
+        let rootView = RootView()
+            .preferredColorScheme(smokeColorScheme)
+            .environmentObject(appState)
+#else
+        let rootView = RootView().environmentObject(appState)
+#endif
+        popover.contentViewController = NSHostingController(rootView: rootView)
 
         // 状态栏图标
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
